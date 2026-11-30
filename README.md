@@ -1,6 +1,6 @@
 # Smart Fleet & Anomaly Support Dashboard
 
-An enterprise-grade logistics command center and fleet route optimization platform. The system automates shipment ingestion, provides asynchronous geocoding with intelligent street fallback, detects geographic anomalies for manual support intervention, computes optimal vehicle routes via an Evolutionary Genetic Algorithm (GA) and OSRM road networks, and delivers an immersive driver navigation interface with real-time HUD tracking.
+An enterprise-grade logistics command center and fleet route optimization platform. The system automates shipment ingestion, provides asynchronous geocoding with intelligent street fallback, detects geographic anomalies for manual support intervention, computes optimal vehicle routes via an Evolutionary Genetic Algorithm (GA) and OSRM road networks, and delivers an immersive driver navigation interface with step-by-step HUD tracking.
 
 ---
 
@@ -18,7 +18,7 @@ An enterprise-grade logistics command center and fleet route optimization platfo
 
 ### Frontend & User Interface
 - React 19
-- Vite 6
+- Vite 8
 - Tailwind CSS 3 (Utility-first styling with custom frosted glass extensions)
 - Leaflet & React-Leaflet (Interactive GIS mapping engine with custom marker rendering and polyline routing)
 - Axios (HTTP client with centralized baseURL configuration)
@@ -48,11 +48,11 @@ An enterprise-grade logistics command center and fleet route optimization platfo
 ### 4. Interactive Command Center & Driver Navigation Mode
 - Full-Viewport Underlay Map: The Leaflet map spans the entire browser viewport behind floating glassmorphic interface panels.
 - Resizable Glassmorphic Sidebar: Operators can drag the sidebar border to expand or contract the order list between 250px and 850px, with typography and UI elements scaling proportionally.
-- Driver Navigation HUD: When routes are generated and navigation begins, the sidebar transitions off-screen and an active driving HUD panel appears at the bottom. The HUD displays current stop index, target customer details, exact road distance, estimated arrival time, and a single-click action to mark orders as DELIVERED and advance to the next delivery waypoint.
-- Route Visualizer: Highlights the active travel leg in blue while fading completed legs and displaying dedicated depot markers.
+- Driver Navigation HUD: When routes are generated, the sidebar and stats bar transition off-screen and a floating HUD panel appears at the top—first in route preview mode ("Yolculuğa Başla") and then in active driving mode. The HUD displays current stop index, target customer details, Haversine distance to the next stop, estimated arrival time, and a single-click action to mark orders as DELIVERED and advance to the next delivery waypoint.
+- Route Visualizer: Highlights the active travel leg in blue while fading completed legs and displaying a dedicated depot marker and an active vehicle marker during navigation.
 - Unified Modal & Card UI Language (Arayüz İyileştirmesi): Synchronized `OrderCard`, `ResolveModal`, `NewOrderModal`, `RoutePanel`, and `NavigationHUD` with `rounded-3xl` surfaces, layered `shadow-xl shadow-green-900/10` depth shadows, light `bg-gray-50` `rounded-xl` inputs featuring `focus:ring-2 focus:ring-green-500` focus highlights, and unified `bg-green-700` `rounded-2xl` primary action buttons.
 - Conditional Route Panel State Flow: `RoutePanel` hides the "Rotaları Hesapla" trigger once route optimization succeeds, showing only total distance/duration summary metrics and the "Yolculuk Kartını Aç" button until routes are cleared.
-- Render & Asset Optimization: Shared geospatial/palette constants across `App.jsx` and `MapView.jsx`, `React.memo` wrapping across `MapView`, `StatsBar`, and `RoutePanel` for smooth 60fps sidebar resizing, and memoized route callbacks.
+- Render & Asset Optimization: Shared geospatial/palette constants across `App.jsx` and `MapView.jsx`, `React.memo` wrapping across `MapView`, `StatsBar`, `RoutePanel`, `OrderCard`, and `NavigationHUD` for smooth 60fps sidebar resizing, and memoized route callbacks.
 
 ---
 
@@ -91,11 +91,11 @@ smart-fleet-dashboard/
         |   `-- geo.js       # Haversine distance and geospatial utility helpers
         `-- components/
             |-- MapView.jsx       # Leaflet map, depot pin, route polylines, navigation zoom
-            |-- NavigationHUD.jsx # Driver navigation HUD overlay and turn-by-turn cards
+            |-- NavigationHUD.jsx # Driver navigation HUD overlay, route preview, and stop delivery cards
             |-- NewOrderModal.jsx # Order creation modal with input validation
             |-- OrderCard.jsx     # Individual order card with status badges and quick actions
             |-- ResolveModal.jsx  # Support agent open-address anomaly geocoding & resolution modal
-            |-- RoutePanel.jsx    # Fleet parameters form and solver trigger
+            |-- RoutePanel.jsx    # Route solver trigger (fixed 1 vehicle / 1000 kg), summary metrics, and preview launcher
             `-- StatsBar.jsx      # Floating header metrics bar with click-to-filter cards
 ```
 
@@ -161,7 +161,7 @@ smart-fleet-dashboard/
 
 ### Prerequisites
 - Python 3.11 or higher
-- Node.js 18.0 or higher with npm
+- Node.js 20.19+ (or 22.12+) with npm
 
 ### Quick Start (Windows)
 Double-click the `start_all.bat` script in the root directory. This will automatically activate the Python virtual environment, start the FastAPI backend server, and launch the Vite frontend server in separate command windows.
