@@ -327,6 +327,23 @@ def _mutate(
 
 
 # ---------------------------------------------------------------------------
+# Convergence history
+# ---------------------------------------------------------------------------
+
+def _history_entry(
+    generation: int,
+    evaluated_population: List[Tuple[int, List[int]]],
+) -> Dict[str, Any]:
+    """Record best and mean fitness (metres + drop penalties) of a sorted population."""
+    costs = [cost for cost, _ in evaluated_population]
+    return {
+        "generation":   generation,
+        "best_fitness": costs[0],
+        "avg_fitness":  round(sum(costs) / len(costs), 2),
+    }
+
+
+# ---------------------------------------------------------------------------
 # 6. CVRP Evolutionary Solver Entrypoint
 # ---------------------------------------------------------------------------
 
@@ -335,9 +352,17 @@ def solve_cvrp(
     demands:         List[int],
     num_vehicles:    int,
     vehicle_capacities: List[int],
+    population_size: int | None = None,
+    generations:     int | None = None,
+    mutation_rate:   float | None = None,
+    seed:            int | None = None,
 ) -> Dict[str, Any]:
     """
     Solve the Capacitated Vehicle Routing Problem using a Genetic Algorithm.
+
+    Optional GA hyperparameters default to the module constants. When ``seed``
+    is given, the wall-clock time limit is disabled and exactly ``generations``
+    generations are run, so identical inputs yield identical results.
 
     Parameters
     ----------
@@ -365,8 +390,15 @@ def solve_cvrp(
             "routes":    List[dict],   # one dict per vehicle
             "dropped":   List[int],    # node indices the solver could not serve
             "total_distance_m": int,   # sum of all route distances in metres
+            "history":   List[dict],   # per-generation {generation, best_fitness, avg_fitness}
         }
     """
+    pop_size = population_size if population_size is not None else POPULATION_SIZE
+    n_generations = generations if generations is not None else GENERATIONS
+    mut_rate = mutation_rate if mutation_rate is not None else MUTATION_RATE
+    rng_seed = seed if seed is not None else RANDOM_SEED
+    time_limit = None if seed is not None else TIME_LIMIT_SECONDS
+
     n_nodes = len(distance_matrix)
     customers = list(range(1, n_nodes))
 
@@ -385,20 +417,23 @@ def solve_cvrp(
             "routes":           [],
             "dropped":          customers,
             "total_distance_m": 0,
+            "history":          [],
         }
 
     logger.info(
-        "GA-CVRP solve starting – nodes=%s  vehicles=%s  capacities=%s",
+        "GA-CVRP solve starting – nodes=%s  vehicles=%s  capacities=%s  "
+        "pop=%s  gens=%s  mut=%s  seed=%s  time_limit=%s",
         n_nodes, num_vehicles, vehicle_capacities,
+        pop_size, n_generations, mut_rate, rng_seed, time_limit,
     )
 
-    rng = random.Random(RANDOM_SEED)
+    rng = random.Random(rng_seed)
     start_time = time.monotonic()
     max_vehicle_capacity = max(vehicle_capacities, default=0)
 
     # Step 1: Initialize and score Generation 0
     initial_chromosomes = _create_initial_population(
-        n_nodes, distance_matrix, POPULATION_SIZE, rng
+        n_nodes, distance_matrix, pop_size, rng
     )
     evaluated_pop: List[Tuple[int, List[int]]] = [
         (
@@ -414,10 +449,12 @@ def solve_cvrp(
     best_cost = evaluated_pop[0][0]
     best_chromosome = evaluated_pop[0][1][:]
 
+    history: List[Dict[str, Any]] = [_history_entry(0, evaluated_pop)]
+
     # Evolution loop over generations
-    elite_count = min(ELITE_SIZE, POPULATION_SIZE)
-    for _ in range(GENERATIONS):
-        if time.monotonic() - start_time >= TIME_LIMIT_SECONDS:
+    elite_count = min(ELITE_SIZE, pop_size)
+    for generation in range(1, n_generations + 1):
+        if time_limit is not None and time.monotonic() - start_time >= time_limit:
             break
 
         # Step 6 (Elitism): Preserve top individuals unchanged into next generation
@@ -426,12 +463,12 @@ def solve_cvrp(
         ]
 
         # Produce offspring via Tournament Selection, OX1 Crossover, and Mutation
-        while len(next_evaluated) < POPULATION_SIZE:
+        while len(next_evaluated) < pop_size:
             parent1 = _tournament_select(evaluated_pop, TOURNAMENT_SIZE, rng)
             parent2 = _tournament_select(evaluated_pop, TOURNAMENT_SIZE, rng)
 
             child = _order_crossover(parent1, parent2, rng)
-            _mutate(child, MUTATION_RATE, rng)
+            _mutate(child, mut_rate, rng)
 
             cost = _evaluate_fitness(
                 child, distance_matrix, demands, num_vehicles, vehicle_capacities, max_vehicle_capacity
@@ -444,6 +481,7 @@ def solve_cvrp(
             best_chromosome = next_evaluated[0][1][:]
 
         evaluated_pop = next_evaluated
+        history.append(_history_entry(generation, evaluated_pop))
 
     best_routes, dropped_sorted, best_dist = _decode_routes(
         best_chromosome, distance_matrix, demands, num_vehicles, vehicle_capacities
@@ -459,4 +497,5 @@ def solve_cvrp(
         "routes":           best_routes,
         "dropped":          dropped_sorted,
         "total_distance_m": best_dist,
+        "history":          history,
     }

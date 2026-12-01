@@ -79,6 +79,10 @@ def generate_routes(
         demands=demands,
         num_vehicles=payload.num_vehicles,
         vehicle_capacities=vehicle_capacities,
+        population_size=payload.population_size,
+        generations=payload.generations,
+        mutation_rate=payload.mutation_rate,
+        seed=payload.seed,
     )
 
     logger.info("CVRP result – status=%s  total_distance=%s m  dropped=%s node(s).",
@@ -172,4 +176,5 @@ def generate_routes(
         "num_vehicles_used": sum(1 for r in vehicle_routes if len(r["stops"]) > 2),
         "routes": vehicle_routes,
         "unassigned_orders": unassigned,
+        "history": result.get("history", []),
     }

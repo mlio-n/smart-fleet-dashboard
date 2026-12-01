@@ -155,6 +155,40 @@ class RouteGenerationRequest(BaseModel):
         examples=[100.0],
     )
 
+    # Optional Genetic Algorithm hyperparameters (defaults: routing.py constants)
+    population_size: int | None = Field(
+        default=None,
+        ge=10,
+        le=2000,
+        description="GA population size. Defaults to 80.",
+        examples=[80],
+    )
+
+    generations: int | None = Field(
+        default=None,
+        ge=1,
+        le=5000,
+        description="Maximum number of GA generations. Defaults to 250.",
+        examples=[250],
+    )
+
+    mutation_rate: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Per-offspring mutation probability (0-1). Defaults to 0.25.",
+        examples=[0.25],
+    )
+
+    seed: int | None = Field(
+        default=None,
+        description=(
+            "Random seed. When provided, the solver time limit is disabled and exactly "
+            "`generations` generations run, making results reproducible."
+        ),
+        examples=[42],
+    )
+
 # ---------------------------------------------------------------------------
 # Anomaly resolution schema
 # ---------------------------------------------------------------------------
