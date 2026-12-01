@@ -1,6 +1,6 @@
 # Smart Fleet & Anomaly Support Dashboard
 
-An enterprise-grade logistics command center and fleet route optimization platform. The system automates shipment ingestion, provides asynchronous geocoding with intelligent street fallback, detects geographic anomalies for manual support intervention, computes optimal vehicle routes via an Evolutionary Genetic Algorithm (GA) and OSRM road networks, and delivers an immersive driver navigation interface with step-by-step HUD tracking.
+A driver-centric delivery operations and single-vehicle CVRP route optimization dashboard built for evolutionary computation and GIS coursework. While the backend solver accepts general fleet parameters, the application workflow operates around a single delivery vehicle (1 vehicle, 1000 kg capacity) departing from and returning to a central Denizli depot: orders are ingested asynchronously, geocoded via OpenStreetMap Nominatim with Turkish street-level fallback, screened for geographic anomalies so support agents can resolve ambiguous addresses, sequenced by an Evolutionary Genetic Algorithm (GA) over OSRM road distances, and completed stop by stop through a driver navigation HUD.
 
 ---
 
@@ -29,14 +29,15 @@ An enterprise-grade logistics command center and fleet route optimization platfo
 
 ### 1. Real Road Network Routing (OSRM Integration)
 - Real Street Distance Matrix: Unlike basic Euclidean or aerial Haversine distance calculations, the routing pipeline leverages the OSRM Table API to retrieve driving distance matrices across genuine road segments.
-- Offline Fallback: If external network connectivity fails, a robust fallback automatically computes Haversine distances augmented by a 1.3x urban circuity factor.
+- Offline & Unreachable Pair Fallback: If external network connectivity fails—or when OSRM returns `null` for unreachable origin/destination pairs—distances automatically fall back to Haversine calculations augmented by a 1.3x urban circuity factor.
 - Turn-by-Turn Driving Geometry: The OSRM Route API extracts high-precision street coordinates (GeoJSON), leg-by-leg geometries, and estimated travel durations (minutes) for every dispatched route.
 
 ### 2. Evolutionary Genetic Algorithm (GA) CVRP Solver
-- Solves the Capacitated Vehicle Routing Problem (CVRP) starting and ending at the primary distribution depot (Denizli central depot: 37.7765 N, 29.0864 E).
-- Initial Population & Giant-Tour Decoding: Combines a Nearest-Neighbor greedy seed with randomized customer permutations. During evolution, chromosomes are scored via zero-allocation scalar integer arithmetic, materialising final route structures only once for the winning tour.
+- Single-Vehicle Driver Scenario: Solves the Capacitated Vehicle Routing Problem (CVRP) starting and ending at the primary distribution depot (Denizli central depot: 37.7765 N, 29.0864 E). The UI fixes the workflow to 1 delivery vehicle (`1000 kg` capacity) tailored for single-driver dispatch and step-by-step navigation.
+- Initial Population & Giant-Tour Decoding: Combines a Nearest-Neighbor greedy seed with randomized customer permutations. During evolution, chromosomes are scored via integer scalar arithmetic, materialising final route structures only once for the winning tour.
 - Evolutionary Operators: Employs Tournament Selection (k=3), Order Crossover (OX1) to preserve stop ordering without duplicates, hybrid 2-Opt segment inversion and swap mutation, and Elitism across generations.
-- Graceful Degradation: Applies `DROP_PENALTY` in the fitness evaluation so excess orders beyond fleet vehicle capacities are safely reported as unassigned rather than failing outright.
+- Configurable Hyperparameters & Convergence History: `POST /routes/generate` accepts optional `population_size`, `generations`, `mutation_rate`, and `seed`. Supplying `seed` disables the 3.0-second time limit and executes the full `generations` count for reproducible runs. Every generation logs `{generation, best_fitness, avg_fitness}` in the response `history` field.
+- Graceful Degradation: Applies `DROP_PENALTY` in the fitness evaluation so excess orders beyond vehicle capacity are safely reported as unassigned (and previously `ROUTED` dropped orders revert cleanly) rather than failing outright.
 
 ### 3. Asynchronous Geocoding with Turkish Street Fallback
 - Non-blocking Ingestion: Orders submitted via batch or single endpoints are saved immediately in PENDING status. Geocoding runs in the background using FastAPI BackgroundTasks.
@@ -51,8 +52,8 @@ An enterprise-grade logistics command center and fleet route optimization platfo
 - Driver Navigation HUD: When routes are generated, the sidebar and stats bar transition off-screen and a floating HUD panel appears at the top—first in route preview mode ("Yolculuğa Başla") and then in active driving mode. The HUD displays current stop index, target customer details, Haversine distance to the next stop, estimated arrival time, and a single-click action to mark orders as DELIVERED and advance to the next delivery waypoint.
 - Route Visualizer: Highlights the active travel leg in blue while fading completed legs and displaying a dedicated depot marker and an active vehicle marker during navigation.
 - Unified Modal & Card UI Language (Arayüz İyileştirmesi): Synchronized `OrderCard`, `ResolveModal`, `NewOrderModal`, `RoutePanel`, and `NavigationHUD` with `rounded-3xl` surfaces, layered `shadow-xl shadow-green-900/10` depth shadows, light `bg-gray-50` `rounded-xl` inputs featuring `focus:ring-2 focus:ring-green-500` focus highlights, and unified `bg-green-700` `rounded-2xl` primary action buttons.
-- Conditional Route Panel State Flow: `RoutePanel` hides the "Rotaları Hesapla" trigger once route optimization succeeds, showing only total distance/duration summary metrics and the "Yolculuk Kartını Aç" button until routes are cleared.
-- Render & Asset Optimization: Shared geospatial/palette constants across `App.jsx` and `MapView.jsx`, `React.memo` wrapping across `MapView`, `StatsBar`, `RoutePanel`, `OrderCard`, and `NavigationHUD` for smooth 60fps sidebar resizing, and memoized route callbacks.
+- Conditional Route Panel State Flow & GeoJSON Export: `RoutePanel` triggers single-vehicle optimization (`1` vehicle, `1000 kg`) and, once routes are generated, displays total distance/duration summary metrics, **"Yolculuk Kartını Aç"**, and **"GeoJSON İndir"** (`GET /routes/export`) to download the route and stops as a QGIS-ready GeoJSON `FeatureCollection`. The sidebar **"Temizle"** button invokes `POST /routes/reset` to clear the stored route plan and revert `ROUTED` orders.
+- Render & Asset Optimization: Shared geospatial/palette constants across `App.jsx` and `MapView.jsx`, `React.memo` wrapping across `MapView`, `StatsBar`, `RoutePanel`, `OrderCard`, and `NavigationHUD` to reduce unnecessary re-renders during sidebar resizing, and memoized route callbacks.
 
 ---
 
@@ -63,17 +64,19 @@ smart-fleet-dashboard/
 |-- main.py                  # Root application entrypoint (forwards to backend)
 |-- requirements.txt         # Python runtime dependencies
 |-- start_all.bat            # Dual-service one-click launcher for Windows
+|-- scripts/
+|   `-- seed_demo.py         # Demo dataset loader (38 Denizli orders incl. 4 anomalies)
 |-- backend/
 |   |-- main.py              # FastAPI application bootstrap, CORS, router registrations
 |   |-- database.py          # SQLAlchemy 2.0 engine, session factory, WAL mode
-|   |-- models.py            # SQLAlchemy ORM models (Order, OrderStatus enum)
+|   |-- models.py            # SQLAlchemy ORM models (Order, OrderStatus enum, RoutePlan)
 |   |-- schemas.py           # Pydantic v2 validation and response schemas
 |   |-- routing.py           # Evolutionary Genetic Algorithm (GA) CVRP solver
 |   |-- utils.py             # OSRM road matrix, Haversine fallback, turn-by-turn geometry
 |   |-- routers/
 |   |   |-- system.py        # Health check and aggregate order statistics endpoints
 |   |   |-- orders.py        # Ingestion, CRUD, re-geocoding, and anomaly resolution
-|   |   `-- routes.py        # CVRP route optimization solver endpoint
+|   |   `-- routes.py        # CVRP route generation, route reset, and GeoJSON export endpoints
 |   `-- services/
 |       `-- geocoding.py     # Asynchronous Nominatim worker and address fallback parser
 `-- frontend/
@@ -95,7 +98,7 @@ smart-fleet-dashboard/
             |-- NewOrderModal.jsx # Order creation modal with input validation
             |-- OrderCard.jsx     # Individual order card with status badges and quick actions
             |-- ResolveModal.jsx  # Support agent open-address anomaly geocoding & resolution modal
-            |-- RoutePanel.jsx    # Route solver trigger (fixed 1 vehicle / 1000 kg), summary metrics, and preview launcher
+            |-- RoutePanel.jsx    # Route solver trigger (fixed 1 vehicle / 1000 kg), summary, preview & GeoJSON export
             `-- StatsBar.jsx      # Floating header metrics bar with click-to-filter cards
 ```
 
@@ -111,13 +114,28 @@ smart-fleet-dashboard/
 | POST | /orders | Create Order | Ingests a single order and dispatches background geocoding. |
 | POST | /orders/batch | Batch Ingestion | Ingests multiple orders and dispatches background geocoding. |
 | GET | /orders/{order_id} | Get Order | Retrieves full details of a specific order by primary key. |
-| PATCH | /orders/{order_id} | Update Order | Updates customer details or address. Address changes trigger re-geocoding. |
+| PATCH | /orders/{order_id} | Update Order | Updates customer details or address. Address changes trigger re-geocoding; invalid status transitions return `400`. |
 | DELETE | /orders/{order_id} | Delete Order | Permanently removes an order from the database. |
-| DELETE | /orders | Clear All Orders | Truncates all orders from the database. |
+| DELETE | /orders | Clear All Orders | Truncates all orders and stored route plans from the database. |
 | GET | /orders/anomalies/ | List Anomalies | Lists orders currently in ANOMALY status requiring review. |
 | PATCH | /orders/{order_id}/resolve | Resolve Anomaly | Allows support agents to manually correct coordinates for an anomalous order. |
-| POST | /orders/{order_id}/regeocode | Re-geocode Order | Resets order to PENDING and re-runs Nominatim geocoding. |
-| POST | /routes/generate | Generate Routes | Executes CVRP optimization and returns vehicle itineraries with OSRM geometry. |
+| POST | /orders/{order_id}/regeocode | Re-geocode Order | Clears stale coordinates, resets order to PENDING, and re-runs Nominatim geocoding. |
+| POST | /routes/generate | Generate Routes | Executes GA-CVRP optimization, persists the plan in `route_plans`, and returns routes, OSRM geometry, and `history`. |
+| POST | /routes/reset | Reset Routes | Clears the stored route plan and reverts `ROUTED` orders to `RESOLVED_MANUALLY` or `PENDING`. |
+| GET | /routes/export | Export Route GeoJSON | Exports the latest stored route plan and stops as a QGIS-compatible GeoJSON `FeatureCollection`. |
+
+### Route Generation Parameters (`POST /routes/generate`)
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `num_vehicles` | `int` (required, `>= 1`) | — | Number of vehicles (fixed to `1` in the driver-centric UI). |
+| `vehicle_capacity` | `float` (required, `> 0`) | — | Uniform capacity per vehicle in kg (fixed to `1000` in the UI). |
+| `population_size` | `int \| null` (`10..2000`) | `80` | GA population size. |
+| `generations` | `int \| null` (`1..5000`) | `250` | Maximum GA generations. |
+| `mutation_rate` | `float \| null` (`0.0..1.0`) | `0.25` | Per-offspring mutation probability. |
+| `seed` | `int \| null` | `null` | Optional random seed. When provided, disables the `3.0s` time limit and runs exact `generations` for reproducible results. |
+
+The response includes `history`: a list of per-generation convergence metrics (`{ "generation", "best_fitness", "avg_fitness" }`) alongside `routes` and `unassigned_orders`.
 
 ---
 
@@ -200,8 +218,17 @@ npm install
 npm run dev
 ```
 
+#### 3. Demo Data Seeding
+With the backend running, load 38 Denizli delivery orders (34 street-level addresses and 4 intentional anomaly addresses) via `POST /orders/batch`:
+```bash
+python scripts/seed_demo.py
+# Optional: clear existing orders first or point to a custom backend URL
+python scripts/seed_demo.py --clear --url http://127.0.0.1:8000
+```
+
 ---
 
-## License
+## Data Attribution & License
 
-This project is proprietary software developed for logistics fleet management and anomaly support operations. All rights reserved.
+- Map tiles, Nominatim geocoding, and OSRM road network data are derived from OpenStreetMap data © OpenStreetMap contributors (ODbL).
+- This project was developed for evolutionary computation and GIS coursework. All rights reserved.

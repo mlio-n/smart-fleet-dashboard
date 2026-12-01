@@ -12,7 +12,7 @@ Genetic Algorithm Architecture
 ------------------------------
 1. Initial Population (Başlangıç Popülasyonu):
    One Nearest-Neighbor greedy tour seed combined with random permutations.
-2. Zero-Allocation Fitness & Capacity Decoder (Uygunluk & Kapasite Dekoderi):
+2. Scalar Fitness & Capacity Decoder (Uygunluk & Kapasite Dekoderi):
    Scores Giant-Tour chromosomes with pure scalar arithmetic during evolution
    and materialises route structures once for the winning chromosome.
 3. Tournament Selection (Turnuva Seçilimi):
@@ -98,7 +98,7 @@ def _create_initial_population(
 
 
 # ---------------------------------------------------------------------------
-# 2. Uygunluk & Kapasite Dekoderi (Zero-Allocation Fitness & Route Decoder)
+# 2. Uygunluk & Kapasite Dekoderi (Scalar Fitness & Route Decoder)
 # ---------------------------------------------------------------------------
 
 def _evaluate_fitness(
@@ -110,7 +110,7 @@ def _evaluate_fitness(
     max_vehicle_capacity: int,
 ) -> int:
     """
-    Zero-allocation fitness evaluation for the GA hot loop:
+    Scalar fitness evaluation for the GA loop:
     fitness_cost = total_distance_m + dropped_count * DROP_PENALTY.
     Avoids allocating route dicts and node lists across generations.
     """

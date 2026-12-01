@@ -56,7 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Smart Fleet Dashboard – Support API",
-    description="Enterprise-level logistics anomaly detection and CVRP support system.",
+    description="Single-vehicle CVRP route optimization and address anomaly support API.",
     version="1.0.0",
     lifespan=lifespan,
 )
