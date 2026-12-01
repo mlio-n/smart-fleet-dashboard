@@ -14,8 +14,10 @@ from functools import lru_cache
 from pathlib import Path
 import requests
 from requests.adapters import HTTPAdapter
+import numpy as np
+import shapely
 from shapely.geometry import Point, shape
-from shapely.ops import transform, unary_union
+from shapely.ops import unary_union
 from shapely.prepared import prep
 from sqlalchemy.orm import Session
 
@@ -49,13 +51,21 @@ def _to_local_meters(lon: float, lat: float) -> tuple[float, float]:
     )
 
 
+def _project_coords_to_meters(coords: np.ndarray) -> np.ndarray:
+    """Vectorized projection of (N, 2) WGS-84 (lon, lat) coordinates to local metres."""
+    return np.column_stack([
+        (coords[:, 0] - _REF_LON) * _METERS_PER_DEG_LON,
+        (coords[:, 1] - _REF_LAT) * _METERS_PER_DEG_LAT,
+    ])
+
+
 @lru_cache(maxsize=1)
 def _get_prepared_denizli_boundary():
     """Load Denizli district polygons, apply a 750 m metric buffer, and prepare for containment checks."""
     with DISTRICTS_GEOJSON_PATH.open("r", encoding="utf-8") as fh:
         fc = json.load(fh)
     geoms = [
-        transform(_to_local_meters, shape(feature["geometry"]))
+        shapely.transform(shape(feature["geometry"]), _project_coords_to_meters)
         for feature in fc.get("features", [])
     ]
     if not geoms:
