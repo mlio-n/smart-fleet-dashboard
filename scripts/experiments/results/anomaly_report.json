@@ -1,0 +1,80 @@
+{
+  "total_orders": 38,
+  "realistic_count": 34,
+  "intentional_broken_count": 4,
+  "pending_with_coords": 30,
+  "anomaly_total": 8,
+  "realistic_false_positives_count": 5,
+  "realistic_false_positives": [
+    {
+      "order_id": 13,
+      "customer_name": "Emre Aydın",
+      "raw_address": "Bursa Caddesi, Merkezefendi, Denizli",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    },
+    {
+      "order_id": 15,
+      "customer_name": "Kaan Özdemir",
+      "raw_address": "Adnan Menderes Bulvarı, Merkezefendi, Denizli",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    },
+    {
+      "order_id": 17,
+      "customer_name": "Furkan Şahin",
+      "raw_address": "Süleyman Demirel Bulvarı, Merkezefendi, Denizli",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    },
+    {
+      "order_id": 27,
+      "customer_name": "Yusuf Erdoğan",
+      "raw_address": "Doğan Demircioğlu Caddesi, Merkezefendi, Denizli",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    },
+    {
+      "order_id": 28,
+      "customer_name": "Ceren Özkan",
+      "raw_address": "Şehit Albay Karaoğlanoğlu Caddesi, Pamukkale, Denizli",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    }
+  ],
+  "intentional_caught_count": 3,
+  "intentional_results": [
+    {
+      "order_id": 35,
+      "customer_name": "Ahmet Karabulut",
+      "raw_address": "Denizli Türkiye",
+      "status": "ANOMALY",
+      "place_rank": 8,
+      "reason": "Düşük place_rank (8 < 26)"
+    },
+    {
+      "order_id": 36,
+      "customer_name": "Kemal Vural",
+      "raw_address": "Ege Bölgesi Dağıtım",
+      "status": "ANOMALY",
+      "place_rank": 24,
+      "reason": "Düşük place_rank (24 < 26)"
+    },
+    {
+      "order_id": 37,
+      "customer_name": "Derya Güneş",
+      "raw_address": "Merkezefendi Denizli",
+      "status": "PENDING",
+      "place_rank": 30,
+      "reason": "caught=False (geocoded)"
+    },
+    {
+      "order_id": 38,
+      "customer_name": "Fatma Erdem",
+      "raw_address": "Denizli Otogar Arkası",
+      "status": "ANOMALY",
+      "place_rank": null,
+      "reason": "Nominatim sonucu boş (no_results)"
+    }
+  ]
+}
