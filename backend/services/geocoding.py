@@ -94,6 +94,9 @@ def _geocode_order(session: requests.Session, order: Order) -> None:
     # 3. Business rule evaluation
     if not results:
         logger.warning("Order id=%s flagged ANOMALY – Nominatim returned no results.", order_id)
+        order.latitude = None
+        order.longitude = None
+        order.place_rank = None
         order.status = OrderStatus.ANOMALY
         order.was_anomalous = True
         return
@@ -105,6 +108,9 @@ def _geocode_order(session: requests.Session, order: Order) -> None:
 
     if place_rank < MIN_PLACE_RANK:
         logger.warning("Order id=%s flagged ANOMALY – place_rank=%s < %s.", order_id, place_rank, MIN_PLACE_RANK)
+        order.latitude = None
+        order.longitude = None
+        order.place_rank = place_rank
         order.status = OrderStatus.ANOMALY
         order.was_anomalous = True
     else:

@@ -155,6 +155,8 @@ smart-fleet-dashboard/
                   [ DELIVERED ]
 ```
 
+> **Note on `PENDING`:** `PENDING` intentionally represents two sub-stages distinguished by coordinate presence: orders with `latitude = null` are awaiting background geocoding, whereas orders with valid coordinates (`latitude != null`) are geocoded and ready for `/routes/generate` (and non-manually-resolved `ROUTED` orders return to this state when routes are reset).
+
 ---
 
 ## Installation and Execution

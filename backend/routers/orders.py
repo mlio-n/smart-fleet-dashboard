@@ -187,20 +187,51 @@ def update_order(
             detail=f"Order with id={order_id} not found.",
         )
 
-    address_changed = False
+    address_changed = payload.raw_address is not None and payload.raw_address != order.raw_address
+
+    if order.status == OrderStatus.DELIVERED:
+        if address_changed or (payload.status is not None and payload.status != OrderStatus.DELIVERED):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Delivered orders cannot change address or transition to another status.",
+            )
+
+    if address_changed:
+        if payload.status is not None and payload.status != OrderStatus.PENDING:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot set custom status while changing raw_address; order resets to PENDING.",
+            )
+    elif payload.status is not None and payload.status != order.status:
+        valid_transition = False
+        if order.status == OrderStatus.ROUTED:
+            if payload.status == OrderStatus.DELIVERED:
+                valid_transition = order.latitude is not None and order.longitude is not None
+            elif payload.status == OrderStatus.RESOLVED_MANUALLY:
+                valid_transition = order.resolved_by is not None or order.resolved_at is not None
+            elif payload.status == OrderStatus.PENDING:
+                valid_transition = order.resolved_by is None and order.resolved_at is None
+        if not valid_transition:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid status transition from '{order.status.value}' to '{payload.status.value}'.",
+            )
+
     if payload.customer_name is not None:
         order.customer_name = payload.customer_name
     if payload.weight is not None:
         order.weight = payload.weight
-    if payload.status is not None:
-        order.status = payload.status
-    if payload.raw_address is not None and payload.raw_address != order.raw_address:
+    if address_changed:
         order.raw_address = payload.raw_address
         order.status = OrderStatus.PENDING
         order.latitude = None
         order.longitude = None
         order.place_rank = None
-        address_changed = True
+        order.resolved_by = None
+        order.resolved_at = None
+        order.support_note = None
+    elif payload.status is not None:
+        order.status = payload.status
 
     db.commit()
     db.refresh(order)
@@ -216,7 +247,7 @@ def update_order(
     "/{order_id}/regeocode",
     response_model=OrderResponse,
     summary="Retry geocoding for an order",
-    description="Resets order status to PENDING and triggers background geocoding again.",
+    description="Clears stale coordinates, resets status to PENDING, and triggers background geocoding again.",
 )
 def regeocode_order(
     order_id: int,
@@ -230,7 +261,19 @@ def regeocode_order(
             detail=f"Order with id={order_id} not found.",
         )
 
+    if order.status == OrderStatus.DELIVERED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Delivered orders cannot be re-geocoded.",
+        )
+
     order.status = OrderStatus.PENDING
+    order.latitude = None
+    order.longitude = None
+    order.place_rank = None
+    order.resolved_by = None
+    order.resolved_at = None
+    order.support_note = None
     db.commit()
     db.refresh(order)
 
