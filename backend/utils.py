@@ -38,6 +38,20 @@ def _create_http_session() -> requests.Session:
 
 _osrm_session = _create_http_session()
 
+CIRCUITY_FACTOR = 1.3  # urban road detour factor applied to straight-line distance
+
+
+def _haversine_road_m(a: Tuple[float, float], b: Tuple[float, float]) -> int:
+    """Approximate road distance in metres: great-circle distance × CIRCUITY_FACTOR."""
+    phi1, lam1 = math.radians(a[0]), math.radians(a[1])
+    phi2, lam2 = math.radians(b[0]), math.radians(b[1])
+    h = (
+        math.sin((phi2 - phi1) / 2) ** 2
+        + math.cos(phi1) * math.cos(phi2) * math.sin((lam2 - lam1) / 2) ** 2
+    )
+    c = 2 * math.atan2(math.sqrt(h), math.sqrt(1 - h))
+    return int(round(EARTH_RADIUS_M * c * CIRCUITY_FACTOR))
+
 
 # ---------------------------------------------------------------------------
 # Distance Matrix with OSRM Real Road Distance
@@ -64,34 +78,31 @@ def create_distance_matrix(
             data = response.json()
             if data.get("code") == "Ok" and "distances" in data:
                 raw_matrix = data["distances"]
-                # Convert to integer meters (handle any None values with 0)
-                matrix = [
-                    [int(round(cell or 0)) for cell in row]
-                    for row in raw_matrix
-                ]
+                # OSRM returns null for unreachable pairs; never treat those as 0 m.
+                # Substitute the Haversine × circuity estimate for that pair only.
+                matrix: List[List[int]] = []
+                null_pairs = 0
+                for i, row in enumerate(raw_matrix):
+                    out_row: List[int] = []
+                    for j, cell in enumerate(row):
+                        if cell is None:
+                            null_pairs += 1
+                            out_row.append(0 if i == j else _haversine_road_m(coordinates[i], coordinates[j]))
+                        else:
+                            out_row.append(int(round(cell)))
+                    matrix.append(out_row)
+                if null_pairs:
+                    logger.warning("OSRM returned %s unreachable pair(s); used Haversine fallback for them.", null_pairs)
                 logger.info("Successfully generated real road distance matrix via OSRM (%sx%s).", n, n)
                 return matrix
     except Exception as exc:
         logger.warning("OSRM distance table request failed, falling back to Haversine: %s", exc)
 
-    # 2. Optimized Fallback: Pre-convert coordinates to radians once upfront
-    rad_coords = [
-        (math.radians(lat), math.radians(lon))
-        for lat, lon in coordinates
-    ]
-    matrix: List[List[int]] = [[0] * n for _ in range(n)]
+    # 2. Full fallback: Haversine × circuity for every pair
+    matrix = [[0] * n for _ in range(n)]
     for i in range(n):
-        phi1, lam1 = rad_coords[i]
         for j in range(i + 1, n):
-            phi2, lam2 = rad_coords[j]
-            d_phi = phi2 - phi1
-            d_lam = lam2 - lam1
-            a = (
-                math.sin(d_phi / 2) ** 2
-                + math.cos(phi1) * math.cos(phi2) * math.sin(d_lam / 2) ** 2
-            )
-            c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-            dist = int(round(EARTH_RADIUS_M * c * 1.3))
+            dist = _haversine_road_m(coordinates[i], coordinates[j])
             matrix[i][j] = dist
             matrix[j][i] = dist
 
