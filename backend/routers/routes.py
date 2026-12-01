@@ -46,6 +46,7 @@ def generate_routes(
             Order.latitude.isnot(None),
             Order.longitude.isnot(None),
         )
+        .order_by(Order.id.asc())
         .all()
     )
 
