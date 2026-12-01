@@ -1,0 +1,126 @@
+{
+  "matrix_source": "OSRM",
+  "osrm_null_pairs": 0,
+  "num_stops": 30,
+  "baseline": [
+    {
+      "method": "Rastgele Permütasyon",
+      "runs": 30,
+      "mean_m": 235700.7,
+      "std_m": 18488.1,
+      "best_m": 190016,
+      "worst_m": 273718,
+      "diff_vs_nn_pct": 112.6
+    },
+    {
+      "method": "Nearest Neighbor (NN)",
+      "runs": 1,
+      "mean_m": 110864,
+      "std_m": 0.0,
+      "best_m": 110864,
+      "worst_m": 110864,
+      "diff_vs_nn_pct": 0.0
+    },
+    {
+      "method": "NN + 2-Opt",
+      "runs": 1,
+      "mean_m": 89836,
+      "std_m": 0.0,
+      "best_m": 89836,
+      "worst_m": 89836,
+      "diff_vs_nn_pct": -18.97
+    },
+    {
+      "method": "GA (pop=80, gen=250, mut=0.25)",
+      "runs": 30,
+      "mean_m": 90109.5,
+      "std_m": 3461.6,
+      "best_m": 84583,
+      "worst_m": 97979,
+      "diff_vs_nn_pct": -18.72
+    }
+  ],
+  "hyperparam_grid": [
+    {
+      "population_size": 40,
+      "mutation_rate": 0.05,
+      "runs": 10,
+      "mean_m": 96088,
+      "std_m": 2908.7,
+      "best_m": 91306,
+      "worst_m": 101194
+    },
+    {
+      "population_size": 40,
+      "mutation_rate": 0.25,
+      "runs": 10,
+      "mean_m": 91694,
+      "std_m": 3453.2,
+      "best_m": 85797,
+      "worst_m": 98787
+    },
+    {
+      "population_size": 40,
+      "mutation_rate": 0.5,
+      "runs": 10,
+      "mean_m": 89922.1,
+      "std_m": 2670.9,
+      "best_m": 85877,
+      "worst_m": 93431
+    },
+    {
+      "population_size": 80,
+      "mutation_rate": 0.05,
+      "runs": 10,
+      "mean_m": 92638.7,
+      "std_m": 2669.1,
+      "best_m": 88420,
+      "worst_m": 96433
+    },
+    {
+      "population_size": 80,
+      "mutation_rate": 0.25,
+      "runs": 10,
+      "mean_m": 90173.2,
+      "std_m": 3611.5,
+      "best_m": 85797,
+      "worst_m": 97979
+    },
+    {
+      "population_size": 80,
+      "mutation_rate": 0.5,
+      "runs": 10,
+      "mean_m": 89698.4,
+      "std_m": 2472.3,
+      "best_m": 86310,
+      "worst_m": 94899
+    },
+    {
+      "population_size": 160,
+      "mutation_rate": 0.05,
+      "runs": 10,
+      "mean_m": 91553.2,
+      "std_m": 1820.5,
+      "best_m": 89741,
+      "worst_m": 95114
+    },
+    {
+      "population_size": 160,
+      "mutation_rate": 0.25,
+      "runs": 10,
+      "mean_m": 89172.6,
+      "std_m": 2280.9,
+      "best_m": 85784,
+      "worst_m": 91741
+    },
+    {
+      "population_size": 160,
+      "mutation_rate": 0.5,
+      "runs": 10,
+      "mean_m": 89497,
+      "std_m": 3023.0,
+      "best_m": 84665,
+      "worst_m": 95090
+    }
+  ]
+}

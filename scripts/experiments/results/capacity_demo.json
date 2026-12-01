@@ -1,0 +1,51 @@
+{
+  "capacity_kg": 1000.0,
+  "total_demand_kg": 1400.0,
+  "overflow_ratio": 1.4,
+  "runs": [
+    {
+      "seed": 1,
+      "assigned_count": 23,
+      "unassigned_count": 7,
+      "carried_kg": 994.47,
+      "total_demand_kg": 1400.0,
+      "total_distance_m": 67028
+    },
+    {
+      "seed": 2,
+      "assigned_count": 23,
+      "unassigned_count": 7,
+      "carried_kg": 998.5,
+      "total_demand_kg": 1400.0,
+      "total_distance_m": 60906
+    },
+    {
+      "seed": 3,
+      "assigned_count": 23,
+      "unassigned_count": 7,
+      "carried_kg": 976.03,
+      "total_demand_kg": 1400.0,
+      "total_distance_m": 66639
+    },
+    {
+      "seed": 4,
+      "assigned_count": 23,
+      "unassigned_count": 7,
+      "carried_kg": 997.35,
+      "total_demand_kg": 1400.0,
+      "total_distance_m": 72112
+    },
+    {
+      "seed": 5,
+      "assigned_count": 23,
+      "unassigned_count": 7,
+      "carried_kg": 986.45,
+      "total_demand_kg": 1400.0,
+      "total_distance_m": 50462
+    }
+  ],
+  "mean_assigned": 23,
+  "mean_unassigned": 7,
+  "mean_carried_kg": 990.56,
+  "mean_distance_m": 63429.4
+}

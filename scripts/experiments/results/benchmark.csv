@@ -1,0 +1,5 @@
+method,runs,mean_m,std_m,best_m,worst_m,diff_vs_nn_pct
+Rastgele Permütasyon,30,235700.7,18488.1,190016,273718,112.6
+Nearest Neighbor (NN),1,110864,0.0,110864,110864,0.0
+NN + 2-Opt,1,89836,0.0,89836,89836,-18.97
+"GA (pop=80, gen=250, mut=0.25)",30,90109.5,3461.6,84583,97979,-18.72
