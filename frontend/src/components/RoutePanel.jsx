@@ -1,6 +1,23 @@
 import { memo, useState } from 'react';
 import { exportRoutesGeoJSON, generateRoutes } from '../api';
 
+function formatRouteError(err, fallback) {
+  if (!err?.response) {
+    return 'Sunucuya bağlanılamadı. Backend servisinin çalıştığından emin olun.';
+  }
+  const detail = typeof err.response.data?.detail === 'string' ? err.response.data.detail : '';
+  if (detail.includes('No routable orders found')) {
+    return 'Rotalanabilir sipariş bulunamadı. Geçerli konuma sahip bir sipariş ekleyin veya anomali siparişleri çözün.';
+  }
+  if (detail.includes('could not find any feasible solution')) {
+    return 'Mevcut araç kapasitesiyle uygun bir rota oluşturulamadı.';
+  }
+  if (detail.includes('No active route plan found')) {
+    return 'İndirilecek aktif bir rota bulunamadı. Önce rotaları hesaplayın.';
+  }
+  return fallback;
+}
+
 function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }) {
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -19,7 +36,7 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
       });
       onRoutesGenerated?.(data);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Rota optimizasyonu başarısız oldu.');
+      setError(formatRouteError(err, 'Rota optimizasyonu başarısız oldu.'));
     } finally {
       setLoading(false);
     }
@@ -42,7 +59,7 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
       link.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err.response?.data?.detail || 'GeoJSON indirilemedi.');
+      setError(formatRouteError(err, 'GeoJSON indirilemedi.'));
     } finally {
       setDownloading(false);
     }
