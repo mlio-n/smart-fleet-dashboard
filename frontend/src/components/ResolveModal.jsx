@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { resolveAnomaly } from '../api';
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
 const INPUT_CLASS =
-  'mt-1.5 block w-full bg-gray-50 rounded-xl border border-gray-100 px-4 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none transition';
+  'mt-1.5 block w-full bg-zinc-50 rounded-xl border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition';
 
 /**
  * Extract street/avenue name and district for Nominatim fallback when an exact
@@ -55,6 +55,14 @@ export default function ResolveModal({ order, onClose, onResolved }) {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,46 +118,49 @@ export default function ResolveModal({ order, onClose, onResolved }) {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/10 p-4 backdrop-blur-[2px] animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="resolve-modal-title"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-zinc-950/20 p-3 sm:p-4 backdrop-blur-sm animate-fade-backdrop"
       onClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-3xl glass-panel p-6 animate-in fade-in zoom-in-95 duration-300 relative overflow-hidden shadow-xl shadow-green-900/10 flex flex-col gap-4"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 animate-modal-in relative shadow-xl shadow-green-900/10 flex flex-col gap-4"
       >
         {/* Specular highlight border effect at top */}
         <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
 
-        <div className="flex items-center justify-between pb-4 border-b border-gray-200/60">
+        <div className="flex items-center justify-between pb-4 border-b border-zinc-200/70">
           <div className="flex items-start gap-2.5">
             <span className="flex h-2.5 w-2.5 relative mt-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
             </span>
             <div>
-              <h3 className="text-lg font-medium text-gray-800 tracking-tight">Anomali Çözümü</h3>
-              <p className="text-xs text-gray-500 font-normal mt-0.5">Sipariş #{order.id} — {order.customer_name}</p>
+              <h3 id="resolve-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Anomali Çözümü</h3>
+              <p className="text-xs text-zinc-600 font-normal mt-0.5">Sipariş #{order.id} — {order.customer_name}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-xs font-medium text-gray-500 hover:text-gray-800 px-3 py-1.5 rounded-xl hover:bg-white/60 transition cursor-pointer"
+            className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
           >
             ✕ Kapat
           </button>
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50/80 border border-rose-200/70 p-3 text-xs text-rose-700 font-medium">
+          <div className="rounded-xl bg-rose-50/85 border border-rose-200/70 p-3 text-xs text-rose-700 font-medium">
             {error}
           </div>
         )}
 
-        <div className="glass-card rounded-2xl p-6 border border-white/60 flex flex-col gap-4">
+        <div className="glass-card rounded-2xl p-4 sm:p-6 border border-white/60 flex flex-col gap-4">
           <label className="block">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Doğru Açık Adres</span>
+            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Doğru Açık Adres</span>
             <input
               type="text"
               required
@@ -161,7 +172,7 @@ export default function ResolveModal({ order, onClose, onResolved }) {
           </label>
 
           <label className="block">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Destek Temsilcisi Adı</span>
+            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Destek Temsilcisi Adı</span>
             <input
               type="text"
               required
@@ -173,7 +184,7 @@ export default function ResolveModal({ order, onClose, onResolved }) {
           </label>
 
           <label className="block">
-            <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Açıklama / Not (Opsiyonel)</span>
+            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Açıklama / Not (Opsiyonel)</span>
             <textarea
               rows={2}
               value={form.support_note}
@@ -184,18 +195,18 @@ export default function ResolveModal({ order, onClose, onResolved }) {
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-200/60">
+        <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200/70">
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-600 hover:bg-gray-100 rounded-2xl px-5 py-3 text-sm font-medium transition cursor-pointer"
+            className="text-zinc-700 hover:bg-zinc-100 rounded-2xl px-5 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
           >
             İptal
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="bg-green-700 hover:bg-green-800 text-white rounded-2xl py-3.5 px-6 text-sm font-medium shadow-lg shadow-green-900/15 transition active:scale-98 cursor-pointer disabled:opacity-50"
+            className="bg-green-700 hover:bg-green-800 text-white rounded-2xl py-3.5 px-6 text-sm font-medium shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
           >
             {loading ? 'Adres Çözümleniyor...' : 'Anomaliyi Çöz'}
           </button>

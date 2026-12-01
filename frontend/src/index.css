@@ -81,6 +81,67 @@
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes hud-slide {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes fade-backdrop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-modal-in {
+  animation: modal-pop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hud-in {
+  animation: hud-slide 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-backdrop {
+  animation: fade-backdrop 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-modal-in,
+  .animate-hud-in,
+  .animate-fade-backdrop {
+    animation: none !important;
+  }
+}
+
 /* iOS Sleek Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

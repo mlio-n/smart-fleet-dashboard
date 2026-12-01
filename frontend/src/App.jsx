@@ -15,6 +15,22 @@ export default function App() {
   const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((text, type = 'error') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ text, type });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const [statusFilter, setStatusFilter] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -121,9 +137,9 @@ export default function App() {
       setSelectedOrder((current) => (current?.id === orderId ? null : current));
       refresh();
     } catch (err) {
-      alert(err.response?.data?.detail || 'Sipariş silinirken hata oluştu.');
+      showToast(err.response?.data?.detail || 'Sipariş silinirken hata oluştu.');
     }
-  }, [refresh]);
+  }, [refresh, showToast]);
 
   // Handle reset active routes (revert ROUTED orders & clear stored route plan)
   const handleResetRoutes = useCallback(async () => {
@@ -137,9 +153,11 @@ export default function App() {
       refresh();
     } catch (err) {
       console.error('Reset routes failed:', err);
-      setError(err.response?.data?.detail || 'Rota sıfırlanırken hata oluştu.');
+      const msg = err.response?.data?.detail || 'Rota sıfırlanırken hata oluştu.';
+      setError(msg);
+      showToast(msg);
     }
-  }, [refresh]);
+  }, [refresh, showToast]);
 
   // Handle re-geocode order
   const handleRegeocode = useCallback(async (orderId) => {
@@ -147,9 +165,9 @@ export default function App() {
       await regeocodeOrder(orderId);
       refresh();
     } catch (err) {
-      alert(err.response?.data?.detail || 'Yeniden geocoding başlatılamadı.');
+      showToast(err.response?.data?.detail || 'Yeniden geocoding başlatılamadı.');
     }
-  }, [refresh]);
+  }, [refresh, showToast]);
 
   // ─── Navigation Stops & Distance ─────────────────────────────────
   const activeRoute = routes?.routes?.[0];
@@ -224,6 +242,8 @@ export default function App() {
       }
     } catch (err) {
       console.error('Could not update order status to DELIVERED:', err);
+      showToast(err.response?.data?.detail || 'Teslimat durumu güncellenemedi.');
+      return;
     }
 
     const nextIndex = currentStopIndex + 1;
@@ -240,7 +260,7 @@ export default function App() {
   // ─── Render ──────────────────────────────────────────────────────
   return (
     <div
-      className={`relative h-screen w-screen overflow-hidden bg-slate-900 ${
+      className={`relative h-screen w-screen overflow-hidden bg-zinc-900 ${
         isResizing ? 'select-none cursor-col-resize' : ''
       }`}
     >
@@ -259,7 +279,7 @@ export default function App() {
 
       {/* ── Top-Right Floating Glass Island (Metrics & Filters) ── */}
       <div
-        className={`absolute top-3.5 right-4 z-30 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`absolute top-3 left-3 right-3 md:left-auto md:top-3.5 md:right-4 z-30 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           isNavigating || showRoutePreview
             ? '-translate-y-32 opacity-0 pointer-events-none'
             : 'translate-y-0 opacity-100'
@@ -276,7 +296,7 @@ export default function App() {
           bottom: '14px',
           left: '16px',
         }}
-        className={`absolute z-20 flex flex-col glass-panel rounded-3xl overflow-hidden shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18)] pointer-events-auto ${
+        className={`absolute z-20 flex flex-col glass-panel rounded-3xl overflow-hidden shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18)] pointer-events-auto max-md:!w-[calc(100vw-1.5rem)] max-md:!left-3 max-md:!top-auto max-md:!bottom-3 max-md:max-h-[54vh] ${
           isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
         } ${
           isNavigating || showRoutePreview ? '-translate-x-[120%] opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
@@ -294,16 +314,17 @@ export default function App() {
           <div className="flex items-center gap-3">
             {/* Precision GIS Fleet Emblem */}
             <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-b from-zinc-900 via-zinc-950 to-black shadow-md border border-white/10 shrink-0 overflow-hidden">
-              <div className="absolute inset-0 bg-radial from-emerald-500/20 via-transparent to-transparent pointer-events-none" />
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.22),transparent_70%)] pointer-events-none" />
               <svg
                 className="w-5 h-5 relative z-10"
                 viewBox="0 0 24 24"
                 fill="none"
+                aria-hidden="true"
               >
                 <defs>
                   <linearGradient id="emblemGreenGrad" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#34d399" />
-                    <stop offset="100%" stopColor="#059669" />
+                    <stop stopColor="#4ade80" />
+                    <stop offset="100%" stopColor="#16a34a" />
                   </linearGradient>
                 </defs>
                 {/* Orbit Waypoint Track */}
@@ -328,51 +349,53 @@ export default function App() {
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-[16px] font-bold text-slate-900 tracking-tight leading-none">
-                  Smart<span className="font-extrabold text-emerald-700">Fleet</span>
+                <h1 className="text-[16px] font-bold text-zinc-900 tracking-tight leading-none">
+                  Smart<span className="font-extrabold text-green-700">Fleet</span>
                 </h1>
-                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold tracking-wider uppercase bg-emerald-500/10 text-emerald-800 border border-emerald-600/20">
+                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold tracking-wider uppercase bg-green-500/10 text-green-800 border border-green-600/20">
                   GIS
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 font-medium tracking-tight mt-1 truncate">
+              <p className="text-[11px] text-zinc-600 font-medium tracking-tight mt-1 truncate">
                 Lojistik Operasyon & Rota Yönetimi
               </p>
             </div>
           </div>
 
           {/* Subheader: Order Stream & Actions */}
-          <div className="mt-4 pt-3.5 border-t border-slate-200/50 flex items-center justify-between">
-            <div>
+          <div className="mt-4 pt-3.5 border-t border-zinc-200/60 flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <h2
-                className="font-semibold text-slate-800"
+                className="font-semibold text-zinc-800"
                 style={{ fontSize: `${headerTitleSize}px` }}
               >
                 Sipariş Akışı
               </h2>
               <p
-                className="text-slate-500 font-medium"
+                className="text-zinc-600 font-medium truncate"
                 style={{ fontSize: `${headerSubtitleSize}px`, marginTop: `${Math.round(1 * scale)}px` }}
               >
                 {loading ? 'Yükleniyor...' : `${orders.length} sipariş gösteriliyor`}
-                {statusFilter && <span className="font-semibold text-emerald-700"> · {statusFilter}</span>}
+                {statusFilter && <span className="font-semibold text-green-700"> · {statusFilter}</span>}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
+                type="button"
                 onClick={() => setIsNewOrderOpen(true)}
                 style={{
                   fontSize: `${newOrderBtnSize}px`,
                   padding: `${Math.round(5 * scale)}px ${Math.round(10 * scale)}px`,
                   borderRadius: `${Math.round(8 * scale)}px`,
                 }}
-                className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition active:scale-98 cursor-pointer"
+                className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white font-medium shadow-sm transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer"
               >
                 <span>+</span> Yeni Sipariş
               </button>
 
               <button
+                type="button"
                 onClick={handleResetRoutes}
                 disabled={!routes && !(stats.ROUTED > 0)}
                 title="Mevcut rotayı sıfırla"
@@ -381,9 +404,9 @@ export default function App() {
                   padding: `${Math.round(5 * scale)}px ${Math.round(8 * scale)}px`,
                   borderRadius: `${Math.round(8 * scale)}px`,
                 }}
-                className="flex items-center gap-1 bg-white/80 hover:bg-rose-50 border border-slate-200/80 text-slate-600 hover:text-rose-600 font-medium transition cursor-pointer shadow-xs active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1 bg-white/85 hover:bg-rose-50 border border-zinc-200/80 text-zinc-700 hover:text-rose-700 font-medium transition cursor-pointer shadow-sm active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                   <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
                 </svg>
                 Temizle
@@ -401,18 +424,32 @@ export default function App() {
           className="flex-1 overflow-y-auto flex flex-col"
         >
           {error && (
-            <div className="text-xs p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 shadow-xs font-medium">
+            <div role="alert" className="text-xs p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 shadow-sm font-medium">
               {error}
             </div>
           )}
 
+          {loading && orders.length === 0 && (
+            <div className="p-6 rounded-2xl border border-zinc-200/70 bg-white/80 text-center my-4 shadow-sm flex flex-col items-center gap-2">
+              <span className="w-5 h-5 rounded-full border-2 border-green-700 border-t-transparent animate-spin" aria-hidden="true" />
+              <p className="font-medium text-zinc-700 text-xs">
+                Siparişler yükleniyor...
+              </p>
+            </div>
+          )}
+
           {!loading && !error && orders.length === 0 && (
-            <div className="p-6 rounded-2xl border border-slate-200/70 bg-white text-center my-4 shadow-sm">
-              <p className="font-semibold text-slate-700 text-sm">
+            <div className="p-6 rounded-2xl border border-zinc-200/70 bg-white/85 text-center my-4 shadow-sm">
+              <div className="w-10 h-10 rounded-full bg-green-50 border border-green-200/70 text-green-700 flex items-center justify-center mx-auto mb-2.5">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                </svg>
+              </div>
+              <p className="font-semibold text-zinc-800 text-sm">
                 Sipariş bulunamadı.
               </p>
-              <p className="text-slate-400 text-xs mt-1">
-                Yeni bir sipariş ekleyebilirsiniz.
+              <p className="text-zinc-600 text-xs mt-1">
+                Yeni bir sipariş ekleyebilir veya filtreyi temizleyebilirsiniz.
               </p>
             </div>
           )}
@@ -440,7 +477,7 @@ export default function App() {
         />
       </aside>
 
-      {/* ── Resizer Drag Bar (Clean Inset Pill - No Corner Overhang) ─────── */}
+      {/* ── Resizer Drag Bar (Clean Inset Pill - Desktop Only) ─────── */}
       <div
         onMouseDown={isNavigating || showRoutePreview ? undefined : startResizing}
         style={{
@@ -448,7 +485,7 @@ export default function App() {
           top: '46px',
           bottom: '46px',
         }}
-        className={`group absolute w-6 -ml-3 cursor-col-resize z-25 flex items-center justify-center ${
+        className={`group hidden md:flex absolute w-6 -ml-3 cursor-col-resize z-[25] items-center justify-center ${
           isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
         } ${isNavigating || showRoutePreview ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         title="Genişliği ayarlamak için sürükleyin"
@@ -498,6 +535,29 @@ export default function App() {
         onClosePreview={handleClosePreview}
         onMarkDelivered={handleMarkDelivered}
       />
+
+      {/* Floating Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] max-w-[calc(100vw-2rem)] glass-panel rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-3 text-xs font-medium animate-fade-backdrop ${
+            toast.type === 'error'
+              ? 'border-rose-300/80 text-rose-800 bg-rose-50/90'
+              : 'border-green-300/80 text-green-800 bg-green-50/90'
+          }`}
+        >
+          <span className="truncate">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Bildirimi kapat"
+            className="text-zinc-500 hover:text-zinc-900 px-1.5 py-0.5 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 cursor-pointer shrink-0"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* New Order Modal */}
       {isNewOrderOpen && (

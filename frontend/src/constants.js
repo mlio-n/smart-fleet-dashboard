@@ -17,7 +17,7 @@ export const STATUS_COLORS = {
 export const ROUTE_COLORS = [
   '#15803d',
   '#18181b',
-  '#047857',
+  '#16a34a',
   '#27272a',
   '#166534',
   '#3f3f46',

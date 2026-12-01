@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { createOrder } from '../api';
 
 const REAL_ORDERS_POOL = [
@@ -48,6 +48,17 @@ export default function NewOrderModal({ onClose, onCreated }) {
   const [error, setError] = useState(null);
   const [notification, setNotification] = useState(null);
   const notifTimerRef = useRef(null);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+    };
+  }, [onClose]);
 
   const showNotification = (notif) => {
     if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
@@ -131,26 +142,29 @@ export default function NewOrderModal({ onClose, onCreated }) {
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/10 backdrop-blur-[2px] animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-order-modal-title"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-zinc-950/20 backdrop-blur-sm animate-fade-backdrop"
       onClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-3xl glass-panel p-6 animate-in fade-in zoom-in-95 duration-300 relative overflow-hidden shadow-xl shadow-green-900/10"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 animate-modal-in relative shadow-xl shadow-green-900/10"
       >
         {/* Glass specular top reflection highlight */}
         <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
 
         {/* Top Status & Close Header (Exact NavigationHUD Style) */}
-        <div className="flex items-center justify-between border-b border-gray-200/60 pb-4 mb-4">
+        <div className="flex items-center justify-between border-b border-zinc-200/70 pb-4 mb-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-2.5 w-2.5 relative shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
             </span>
-            <h3 className="text-lg font-medium text-gray-800 tracking-tight">Sipariş Girişi</h3>
-            <span className="bg-green-50 text-green-800 border border-green-200/60 rounded-full px-2.5 py-0.5 text-xs font-medium">
+            <h3 id="new-order-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Sipariş Girişi</h3>
+            <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium">
               Yeni Kayıt
             </span>
           </div>
@@ -158,30 +172,30 @@ export default function NewOrderModal({ onClose, onCreated }) {
           <button
             type="button"
             onClick={onClose}
-            className="text-xs font-medium text-gray-500 hover:text-gray-800 px-3 py-1.5 rounded-xl hover:bg-white/60 transition cursor-pointer"
+            className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
           >
             ✕ Kapat
           </button>
         </div>
 
         {/* Mini Info Banner */}
-        <div className="relative flex items-center justify-between text-xs font-medium text-gray-700 glass-card rounded-2xl px-4 py-2.5 mb-4 border border-white/60">
+        <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-700 glass-card rounded-2xl px-4 py-2.5 mb-4 border border-white/60">
           <span className="flex items-center gap-1.5 text-green-800 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-green-600 inline-block"></span>
             Akıllı Adres Çözümleme
           </span>
-          <span className="text-[11px] text-gray-500 font-normal">
+          <span className="text-[11px] text-zinc-600 font-normal">
             Otomatik Koordinat & Anomali Kontrolü
           </span>
         </div>
 
         {/* 2 Quick Automatic Order Creation Buttons */}
-        <div className="grid grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
           <button
             type="button"
             disabled={loading}
             onClick={handleAutoCreateReal}
-            className="py-2.5 px-3.5 rounded-2xl border border-green-200/60 glass-card hover:!bg-green-50/70 disabled:opacity-50 text-green-900 text-xs font-semibold transition active:scale-98 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="py-2.5 px-3.5 rounded-2xl border border-green-200/70 glass-card hover:!bg-green-50/70 disabled:opacity-50 text-green-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-green-600"></span>
             + Hızlı Gerçek Sipariş
@@ -190,7 +204,7 @@ export default function NewOrderModal({ onClose, onCreated }) {
             type="button"
             disabled={loading}
             onClick={handleAutoCreateAnomaly}
-            className="py-2.5 px-3.5 rounded-2xl border border-rose-200/60 glass-card hover:!bg-rose-50/70 disabled:opacity-50 text-rose-900 text-xs font-semibold transition active:scale-98 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="py-2.5 px-3.5 rounded-2xl border border-rose-200/70 glass-card hover:!bg-rose-50/70 disabled:opacity-50 text-rose-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-rose-500"></span>
             + Anomali Sipariş Ekle
@@ -198,70 +212,73 @@ export default function NewOrderModal({ onClose, onCreated }) {
         </div>
 
         {/* Fixed-Height Feedback Slot */}
-        <div className="h-10 mb-4 flex items-center">
+        <div className="min-h-10 mb-4 flex items-center">
           {error ? (
-            <div className="w-full h-full flex items-center px-3.5 rounded-xl text-xs font-medium border border-rose-200 bg-rose-50/80 text-rose-700 truncate animate-in fade-in duration-150">
+            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border border-rose-200 bg-rose-50/85 text-rose-700 truncate">
               <span className="truncate">{error}</span>
             </div>
           ) : notification ? (
             <div
-              className={`w-full h-full flex items-center px-3.5 rounded-xl text-xs font-medium border transition-all duration-200 truncate animate-in fade-in duration-150 ${
+              className={`w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border transition-all duration-200 truncate ${
                 notification.type === 'success'
-                  ? 'bg-green-50/80 border-green-300/80 text-green-800'
-                  : 'bg-amber-50/80 border-amber-300/80 text-amber-800'
+                  ? 'bg-green-50/85 border-green-300/80 text-green-800'
+                  : 'bg-amber-50/85 border-amber-300/80 text-amber-800'
               }`}
             >
               <span className="truncate">{notification.text}</span>
             </div>
           ) : (
-            <div className="w-full h-full flex items-center px-3.5 rounded-xl text-[11px] font-normal text-gray-500 border border-dashed border-gray-200/80 glass-card">
+            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-[11px] font-normal text-zinc-600 border border-dashed border-zinc-300/80 glass-card">
               <span>Rastgele örnek veri için yukarıdaki hızlı butonları kullanabilirsiniz.</span>
             </div>
           )}
         </div>
 
         {/* Manual Inputs Section (Glass Card Enclosure) */}
-        <div className="glass-card rounded-2xl p-5 border border-white/60 mb-5 flex flex-col gap-4">
+        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-white/60 mb-5 flex flex-col gap-4">
           <div>
-            <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label htmlFor="order-customer-name" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
               Müşteri Adı Soyadı
             </label>
             <input
+              id="order-customer-name"
               type="text"
               required
               value={form.customer_name}
               onChange={set('customer_name')}
               placeholder="Örn: Ahmet Yılmaz"
-              className="w-full rounded-xl bg-gray-50 border border-gray-100 px-4 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none transition"
+              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label htmlFor="order-raw-address" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
               Teslimat Adresi
             </label>
             <textarea
+              id="order-raw-address"
               rows={2}
               required
               value={form.raw_address}
               onChange={set('raw_address')}
               placeholder="Örn: Çamlaraltı Mahallesi, Çamlık Caddesi Pamukkale Denizli"
-              className="w-full rounded-xl bg-gray-50 border border-gray-100 px-4 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none transition resize-none"
+              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition resize-none"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label htmlFor="order-weight" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
               Paket Ağırlığı (kg)
             </label>
             <input
+              id="order-weight"
               type="number"
               step="0.1"
               min="0.1"
               required
               value={form.weight}
               onChange={set('weight')}
-              className="w-full rounded-xl bg-gray-50 border border-gray-100 px-4 py-2.5 text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none transition"
+              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition"
             />
           </div>
         </div>
@@ -270,7 +287,7 @@ export default function NewOrderModal({ onClose, onCreated }) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm shadow-lg shadow-green-900/15 transition active:scale-98 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <span>{loading ? 'Kaydediliyor...' : 'Siparişi Sisteme Ekle'}</span>
         </button>

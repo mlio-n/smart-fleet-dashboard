@@ -56,13 +56,14 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
     : Math.round(((routes?.total_distance_m || 0) / 1000) * 2.2);
 
   return (
-    <div className="sticky bottom-0 bg-slate-50/95 backdrop-blur-md border-t border-slate-200/80 rounded-b-3xl p-4 shadow-xs z-10">
+    <div className="sticky bottom-0 bg-zinc-50/95 backdrop-blur-md border-t border-zinc-200/80 rounded-b-3xl p-4 shadow-sm z-10">
       {!hasRoutes ? (
         <>
           <button
+            type="button"
             onClick={handleGenerate}
             disabled={loading}
-            className="w-full bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-medium py-3.5 px-6 rounded-2xl shadow-xl shadow-green-900/10 transition active:scale-98 text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-medium py-3.5 px-6 rounded-2xl shadow-xl shadow-green-900/10 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <span>Rotalar Hesaplanıyor...</span>
@@ -72,32 +73,33 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
           </button>
 
           {error && (
-            <div className="mt-2.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div className="mt-2.5 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
               {error}
             </div>
           )}
         </>
       ) : (
-        <div className="rounded-3xl p-5 bg-white/85 glass-card border border-green-200/80 text-slate-800 shadow-xl shadow-green-900/10 flex flex-col gap-3">
+        <div className="rounded-3xl p-4 sm:p-5 bg-white/85 glass-card border border-green-200/80 text-zinc-800 shadow-xl shadow-green-900/10 flex flex-col gap-3">
           <div>
-            <div className="flex items-center justify-between font-semibold text-slate-900 text-xs">
+            <div className="flex items-center justify-between font-semibold text-zinc-900 text-xs">
               <span>Dağıtım Rotası Hazır</span>
               <span className="text-green-700 font-bold">{(routes.total_distance_m / 1000).toFixed(1)} km</span>
             </div>
 
-            <div className="mt-1 flex items-center justify-between text-xs text-slate-500 font-medium">
+            <div className="mt-1 flex items-center justify-between text-xs text-zinc-600 font-medium">
               <span>Ortalama Sürüş Süresi:</span>
-              <span className="font-semibold text-slate-700">~{estimatedMins} dakika</span>
+              <span className="font-semibold text-zinc-800">~{estimatedMins} dakika</span>
             </div>
 
             {routes.unassigned_orders?.length > 0 && (
-              <p className="text-rose-600 font-medium text-xs mt-1.5">
-                {routes.unassigned_orders.length} sipariş atanamadı (uzak/geçersiz konum).
+              <p className="text-rose-700 font-medium text-xs mt-1.5">
+                {routes.unassigned_orders.length} sipariş atanamadı (kapasite veya konum dışı).
               </p>
             )}
           </div>
 
           <button
+            type="button"
             onClick={() => {
               if (onOpenPreview) {
                 onOpenPreview();
@@ -105,21 +107,22 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
                 onStartJourney?.(routes);
               }
             }}
-            className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm transition shadow-lg shadow-green-900/15 cursor-pointer flex items-center justify-center gap-2 active:scale-98"
+            className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm transition shadow-lg shadow-green-900/15 cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
           >
             Yolculuk Kartını Aç
           </button>
 
           <button
+            type="button"
             onClick={handleExportGeoJSON}
             disabled={downloading}
-            className="w-full rounded-2xl bg-gray-50 hover:bg-gray-100 disabled:opacity-50 text-gray-700 border border-gray-200/70 font-medium py-2.5 px-4 text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+            className="w-full rounded-2xl bg-zinc-50 hover:bg-zinc-100 disabled:opacity-50 text-zinc-700 border border-zinc-200/80 font-medium py-2.5 px-4 text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-1.5"
           >
             {downloading ? 'GeoJSON Hazırlanıyor...' : 'GeoJSON İndir'}
           </button>
 
           {error && (
-            <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
               {error}
             </div>
           )}
