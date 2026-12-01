@@ -11,7 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Order, OrderStatus
+from models import Order, OrderStatus, RoutePlan
 from schemas import OrderCreate, OrderUpdate, OrderResponse, OrderResolve
 from services.geocoding import process_orders_geocoding
 
@@ -164,8 +164,9 @@ def delete_order(order_id: int, db: Session = Depends(get_db)) -> None:
 )
 def delete_all_orders(db: Session = Depends(get_db)) -> None:
     db.query(Order).delete()
+    db.query(RoutePlan).delete()
     db.commit()
-    logger.info("All orders cleared successfully.")
+    logger.info("All orders and stored route plans cleared successfully.")
 
 
 @router.patch(

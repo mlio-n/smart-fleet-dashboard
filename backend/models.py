@@ -188,3 +188,29 @@ class Order(Base):
             f"<Order id={self.id} customer={self.customer_name!r} "
             f"status={self.status.value}>"
         )
+
+
+class RoutePlan(Base):
+    """Stores the latest generated route plan as serialized JSON."""
+
+    __tablename__ = "route_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    plan_json: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+        comment="Serialized JSON response from the latest POST /routes/generate run.",
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        comment="UTC timestamp when the route plan was created.",
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+        comment="UTC timestamp when the route plan was last updated.",
+    )

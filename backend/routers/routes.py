@@ -4,12 +4,14 @@ routers/routes.py
 Route generation endpoint running the Evolutionary Genetic Algorithm (GA) CVRP solver.
 """
 
+import json
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Order, OrderStatus
+from models import Order, OrderStatus, RoutePlan
 from schemas import RouteGenerationRequest
 from utils import create_distance_matrix, get_route_driving_geometry
 from routing import solve_cvrp
@@ -21,6 +23,15 @@ router = APIRouter(prefix="/routes", tags=["routes"])
 # Central Depot – Denizli, Turkey
 DEPOT_LATITUDE = 37.7765
 DEPOT_LONGITUDE = 29.0864
+
+
+def _unroute_status(order: Order) -> OrderStatus:
+    """Return the pre-route status for a ROUTED order."""
+    return (
+        OrderStatus.RESOLVED_MANUALLY
+        if (order.resolved_by is not None or order.resolved_at is not None)
+        else OrderStatus.PENDING
+    )
 
 
 @router.post(
@@ -153,12 +164,13 @@ def generate_routes(
             {Order.status: OrderStatus.ROUTED},
             synchronize_session=False,
         )
-        db.commit()
 
-    # 6. Unassigned orders
+    # 6. Unassigned orders (revert previously ROUTED orders that could not be assigned)
     unassigned = []
     for node_index in sorted(dropped_node_set):
         order = routable_orders[node_index - 1]
+        if order.status == OrderStatus.ROUTED:
+            order.status = _unroute_status(order)
         unassigned.append({
             "order_id": order.id,
             "customer_name": order.customer_name,
@@ -171,7 +183,7 @@ def generate_routes(
 
     total_road_distance = sum(r["route_distance_m"] for r in vehicle_routes)
 
-    return {
+    response_payload = {
         "status": result["status"],
         "total_distance_m": total_road_distance,
         "num_vehicles_used": sum(1 for r in vehicle_routes if len(r["stops"]) > 2),
@@ -179,3 +191,158 @@ def generate_routes(
         "unassigned_orders": unassigned,
         "history": result.get("history", []),
     }
+
+    # 7. Persist only the latest route plan in SQLite
+    db.query(RoutePlan).delete()
+    db.add(RoutePlan(id=1, plan_json=json.dumps(response_payload, ensure_ascii=False)))
+    db.commit()
+
+    return response_payload
+
+
+@router.post(
+    "/reset",
+    status_code=status.HTTP_200_OK,
+    summary="Reset active routes and revert ROUTED orders",
+    description="Reverts ROUTED orders to RESOLVED_MANUALLY or PENDING and clears the stored route plan.",
+)
+def reset_routes(db: Session = Depends(get_db)) -> dict:
+    routed_orders = db.query(Order).filter(Order.status == OrderStatus.ROUTED).all()
+    to_pending = 0
+    to_resolved = 0
+
+    for order in routed_orders:
+        target_status = _unroute_status(order)
+        order.status = target_status
+        if target_status == OrderStatus.RESOLVED_MANUALLY:
+            to_resolved += 1
+        else:
+            to_pending += 1
+
+    db.query(RoutePlan).delete()
+    db.commit()
+
+    logger.info(
+        "Routes reset – reverted %s order(s) (%s PENDING, %s RESOLVED_MANUALLY).",
+        len(routed_orders), to_pending, to_resolved,
+    )
+    return {
+        "status": "ok",
+        "reset_count": len(routed_orders),
+        "reverted_to_pending": to_pending,
+        "reverted_to_resolved_manually": to_resolved,
+    }
+
+
+@router.get(
+    "/export",
+    status_code=status.HTTP_200_OK,
+    summary="Export latest route plan as GeoJSON",
+    description="Returns the latest stored route plan and stops as a QGIS-compatible GeoJSON FeatureCollection.",
+)
+def export_routes_geojson(db: Session = Depends(get_db)) -> JSONResponse:
+    plan_row = db.query(RoutePlan).order_by(RoutePlan.id.desc()).first()
+    if plan_row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No active route plan found. Generate routes first.",
+        )
+
+    plan = json.loads(plan_row.plan_json)
+    routes_list = plan.get("routes", [])
+
+    stop_order_ids = [
+        stop["order_id"]
+        for route in routes_list
+        for stop in route.get("stops", [])
+        if stop.get("node") != "DEPOT" and stop.get("order_id") is not None
+    ]
+    status_by_id: dict[int, str] = {}
+    if stop_order_ids:
+        rows = db.query(Order.id, Order.status).filter(Order.id.in_(stop_order_ids)).all()
+        status_by_id = {oid: st.value for oid, st in rows}
+
+    features: list[dict] = [
+        {
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [DEPOT_LONGITUDE, DEPOT_LATITUDE],
+            },
+            "properties": {
+                "feature_type": "depot",
+                "stop_sequence": 0,
+                "name": "Denizli Merkez Dağıtım Deposu",
+                "order_id": None,
+                "weight_kg": 0.0,
+            },
+        }
+    ]
+
+    for route in routes_list:
+        stops = route.get("stops", [])
+        if len(stops) <= 2:
+            continue
+
+        raw_geom = route.get("geometry") or []
+        if len(raw_geom) >= 2:
+            line_coords = [[pt[1], pt[0]] for pt in raw_geom]
+        else:
+            line_coords = [
+                [s["lon"], s["lat"]]
+                for s in stops
+                if s.get("lat") is not None and s.get("lon") is not None
+            ]
+
+        delivery_stops = [s for s in stops if s.get("node") != "DEPOT"]
+
+        if len(line_coords) >= 2:
+            features.append({
+                "type": "Feature",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": line_coords,
+                },
+                "properties": {
+                    "feature_type": "route",
+                    "vehicle": route.get("vehicle"),
+                    "distance_m": route.get("route_distance_m"),
+                    "duration_minutes": route.get("duration_minutes"),
+                    "stop_count": len(delivery_stops),
+                },
+            })
+
+        for seq, stop in enumerate(delivery_stops, start=1):
+            lat = stop.get("lat")
+            lon = stop.get("lon")
+            if lat is None or lon is None:
+                continue
+            oid = stop.get("order_id")
+            features.append({
+                "type": "Feature",
+                "geometry": {
+                    "type": "Point",
+                    "coordinates": [lon, lat],
+                },
+                "properties": {
+                    "feature_type": "delivery_stop",
+                    "vehicle": route.get("vehicle"),
+                    "stop_sequence": seq,
+                    "order_id": oid,
+                    "customer_name": stop.get("customer_name"),
+                    "raw_address": stop.get("raw_address"),
+                    "weight_kg": stop.get("weight_kg"),
+                    "status": status_by_id.get(oid, OrderStatus.ROUTED.value),
+                },
+            })
+
+    geojson_payload = {
+        "type": "FeatureCollection",
+        "name": "smart_fleet_routes",
+        "features": features,
+    }
+    return JSONResponse(
+        content=geojson_payload,
+        media_type="application/geo+json",
+        headers={"Content-Disposition": 'attachment; filename="smart_fleet_route.geojson"'},
+    )
