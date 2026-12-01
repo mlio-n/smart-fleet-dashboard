@@ -5,11 +5,18 @@ Asynchronous geocoding worker and Turkish address parsing helpers
 using OpenStreetMap Nominatim with rate limiting and street fallbacks.
 """
 
+import json
+import math
 import re
 import time
 import logging
+from functools import lru_cache
+from pathlib import Path
 import requests
 from requests.adapters import HTTPAdapter
+from shapely.geometry import Point, shape
+from shapely.ops import transform, unary_union
+from shapely.prepared import prep
 from sqlalchemy.orm import Session
 
 from database import SessionLocal
@@ -25,6 +32,42 @@ NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_HEADERS = {"User-Agent": "ArvatoSupportPoC_v1.0"}
 RATE_LIMIT_SLEEP = 1.2   # seconds – required by OSM usage policy
 MIN_PLACE_RANK = 26      # results below this threshold are treated as anomalies
+
+DISTRICTS_GEOJSON_PATH = Path(__file__).resolve().parent.parent / "data" / "denizli_districts.geojson"
+BOUNDARY_BUFFER_METERS = 750.0
+_REF_LON = 29.1
+_REF_LAT = 37.8
+_METERS_PER_DEG_LON = 111_320.0 * math.cos(math.radians(_REF_LAT))
+_METERS_PER_DEG_LAT = 111_132.0
+
+
+def _to_local_meters(lon: float, lat: float) -> tuple[float, float]:
+    """Project WGS-84 (lon, lat) onto a local metric plane centred on Denizli."""
+    return (
+        (lon - _REF_LON) * _METERS_PER_DEG_LON,
+        (lat - _REF_LAT) * _METERS_PER_DEG_LAT,
+    )
+
+
+@lru_cache(maxsize=1)
+def _get_prepared_denizli_boundary():
+    """Load Denizli district polygons, apply a 750 m metric buffer, and prepare for containment checks."""
+    with DISTRICTS_GEOJSON_PATH.open("r", encoding="utf-8") as fh:
+        fc = json.load(fh)
+    geoms = [
+        transform(_to_local_meters, shape(feature["geometry"]))
+        for feature in fc.get("features", [])
+    ]
+    if not geoms:
+        raise RuntimeError(f"No district polygons found in {DISTRICTS_GEOJSON_PATH}")
+    buffered = unary_union(geoms).buffer(BOUNDARY_BUFFER_METERS)
+    return prep(buffered)
+
+
+def is_within_denizli_bounds(lat: float, lon: float) -> bool:
+    """Return True if (lat, lon) falls inside Denizli's 19 districts plus the 750 m buffer."""
+    x_m, y_m = _to_local_meters(lon, lat)
+    return _get_prepared_denizli_boundary().contains(Point(x_m, y_m))
 
 
 def extract_street_fallback(raw: str) -> str | None:
@@ -108,6 +151,16 @@ def _geocode_order(session: requests.Session, order: Order) -> None:
 
     if place_rank < MIN_PLACE_RANK:
         logger.warning("Order id=%s flagged ANOMALY – place_rank=%s < %s.", order_id, place_rank, MIN_PLACE_RANK)
+        order.latitude = None
+        order.longitude = None
+        order.place_rank = place_rank
+        order.status = OrderStatus.ANOMALY
+        order.was_anomalous = True
+    elif not is_within_denizli_bounds(lat, lon):
+        logger.warning(
+            "Order id=%s flagged ANOMALY – coordinates (%.6f, %.6f) outside Denizli district boundaries.",
+            order_id, lat, lon,
+        )
         order.latitude = None
         order.longitude = None
         order.place_rank = place_rank

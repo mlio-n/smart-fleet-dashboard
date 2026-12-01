@@ -14,6 +14,7 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 - Evolutionary Genetic Algorithm (Custom Python GA-CVRP solver with OX1 crossover, 2-Opt/swap mutation, elitism, and penalty-based node dropping)
 - OSRM (Open Source Routing Machine for real street distance matrices and turn-by-turn GeoJSON geometry)
 - OpenStreetMap Nominatim API (Asynchronous forward geocoding with rate limiting)
+- Shapely 2.0+ (Point-in-polygon spatial validation with metric boundary buffering)
 - Uvicorn (ASGI production server)
 
 ### Frontend & User Interface
@@ -43,6 +44,7 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 - Non-blocking Ingestion: Orders submitted via batch or single endpoints are saved immediately in PENDING status. Geocoding runs in the background using FastAPI BackgroundTasks.
 - Rate-Limit Compliance: Enforces a 1.2-second delay between OSM requests to comply with OpenStreetMap policy.
 - Specificity Validation: Results with a Nominatim place_rank below 26 (e.g., city or region-level matches without street specificity) are automatically flagged as ANOMALY.
+- Boundary Validation (Point-in-Polygon): Automatic geocoding checks resolved coordinates against simplified OSM `admin_level=6` polygons for Denizli's 19 districts (`backend/data/denizli_districts.geojson`) with a 750 m metric buffer via Shapely; out-of-province matches are flagged as ANOMALY, whereas manual support resolutions (`/orders/{order_id}/resolve`) remain unrestricted.
 - Intelligent Street Extraction Fallback: When an exact address (with specific apartment or building numbers) yields no match, a regex parser extracts the core street, avenue, or boulevard (Caddesi, Bulvari, Sokak) and district (Pamukkale, Merkezefendi, Denizli) to retry with clean street-level coordinates.
 - Interactive Anomaly Address Geocoding: In `ResolveModal`, support agents enter a single open address ("Doğru Açık Adres") instead of raw lat/lon coordinates; submitting queries Nominatim (with street-level fallback) and automatically maps resolved `(lat, lng)` coordinates to `/orders/{order_id}/resolve`.
 
@@ -73,6 +75,8 @@ smart-fleet-dashboard/
 |   |-- schemas.py           # Pydantic v2 validation and response schemas
 |   |-- routing.py           # Evolutionary Genetic Algorithm (GA) CVRP solver
 |   |-- utils.py             # OSRM road matrix, Haversine fallback, turn-by-turn geometry
+|   |-- data/
+|   |   `-- denizli_districts.geojson # Simplified OSM admin_level=6 district boundaries (19 districts)
 |   |-- routers/
 |   |   |-- system.py        # Health check and aggregate order statistics endpoints
 |   |   |-- orders.py        # Ingestion, CRUD, re-geocoding, and anomaly resolution
@@ -230,5 +234,5 @@ python scripts/seed_demo.py --clear --url http://127.0.0.1:8000
 
 ## Data Attribution & License
 
-- Map tiles, Nominatim geocoding, and OSRM road network data are derived from OpenStreetMap data © OpenStreetMap contributors (ODbL).
+- Map tiles, Nominatim geocoding, OSRM road network data, and Denizli administrative district boundary polygons (`backend/data/denizli_districts.geojson`, `admin_level=6`) are derived from OpenStreetMap data © OpenStreetMap contributors (ODbL).
 - This project was developed for evolutionary computation and GIS coursework. All rights reserved.
