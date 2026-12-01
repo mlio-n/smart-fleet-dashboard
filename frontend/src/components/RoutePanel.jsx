@@ -1,8 +1,9 @@
 import { memo, useState } from 'react';
-import { generateRoutes } from '../api';
+import { exportRoutesGeoJSON, generateRoutes } from '../api';
 
 function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }) {
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
 
   const FIXED_VEHICLES = 1;
@@ -21,6 +22,29 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
       setError(err.response?.data?.detail || 'Rota optimizasyonu başarısız oldu.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleExportGeoJSON = async () => {
+    setDownloading(true);
+    setError(null);
+    try {
+      const geojson = await exportRoutesGeoJSON();
+      const blob = new Blob([JSON.stringify(geojson, null, 2)], {
+        type: 'application/geo+json',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'smart_fleet_route.geojson';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'GeoJSON indirilemedi.');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -85,6 +109,20 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
           >
             Yolculuk Kartını Aç
           </button>
+
+          <button
+            onClick={handleExportGeoJSON}
+            disabled={downloading}
+            className="w-full rounded-2xl bg-gray-50 hover:bg-gray-100 disabled:opacity-50 text-gray-700 border border-gray-200/70 font-medium py-2.5 px-4 text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            {downloading ? 'GeoJSON Hazırlanıyor...' : 'GeoJSON İndir'}
+          </button>
+
+          {error && (
+            <div className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+              {error}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { fetchOrders, fetchStats, deleteOrder, clearAllOrders, regeocodeOrder, updateOrder } from './api';
+import { fetchOrders, fetchStats, deleteOrder, resetRoutes, regeocodeOrder, updateOrder } from './api';
 import StatsBar from './components/StatsBar';
 import OrderCard from './components/OrderCard';
 import ResolveModal from './components/ResolveModal';
@@ -125,20 +125,19 @@ export default function App() {
     }
   }, [refresh]);
 
-  // Handle clear all orders
-  const handleClearAllOrders = useCallback(async () => {
-    if (!window.confirm('Tüm siparişleri ve mevcut rotayı silmek istediğinize emin misiniz?')) {
-      return;
-    }
+  // Handle reset active routes (revert ROUTED orders & clear stored route plan)
+  const handleResetRoutes = useCallback(async () => {
     try {
-      await clearAllOrders();
+      await resetRoutes();
       setSelectedOrder(null);
       setRoutes(null);
       setShowRoutePreview(false);
+      setIsNavigating(false);
+      setCurrentStopIndex(0);
       refresh();
     } catch (err) {
-      console.error('Clear all orders failed:', err);
-      alert('Siparişler temizlenirken hata oluştu.');
+      console.error('Reset routes failed:', err);
+      setError(err.response?.data?.detail || 'Rota sıfırlanırken hata oluştu.');
     }
   }, [refresh]);
 
@@ -374,9 +373,9 @@ export default function App() {
               </button>
 
               <button
-                onClick={handleClearAllOrders}
-                disabled={orders.length === 0}
-                title="Tüm siparişleri ve mevcut rotayı temizle"
+                onClick={handleResetRoutes}
+                disabled={!routes && !(stats.ROUTED > 0)}
+                title="Mevcut rotayı sıfırla"
                 style={{
                   fontSize: `${newOrderBtnSize}px`,
                   padding: `${Math.round(5 * scale)}px ${Math.round(8 * scale)}px`,

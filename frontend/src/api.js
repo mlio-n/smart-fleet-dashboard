@@ -31,4 +31,10 @@ export const resolveAnomaly = (orderId, payload) =>
 export const generateRoutes = (payload) =>
   api.post('/routes/generate', payload).then((r) => r.data);
 
+export const resetRoutes = () =>
+  api.post('/routes/reset').then((r) => r.data);
+
+export const exportRoutesGeoJSON = () =>
+  api.get('/routes/export').then((r) => r.data);
+
 export default api;
