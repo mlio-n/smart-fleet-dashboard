@@ -188,7 +188,7 @@ The response includes `history`: a list of per-generation convergence metrics (`
 - Node.js 20.19+ (or 22.12+) with npm
 
 ### Quick Start (Windows)
-Double-click the `start_all.bat` script in the root directory. This will automatically activate the Python virtual environment, start the FastAPI backend server, and launch the Vite frontend server in separate command windows.
+Double-click the `start_all.bat` script in the root directory. It uses `.venv\Scripts\python.exe` (when present) to launch FastAPI and Vite in minimized windows and automatically opens `http://localhost:5173` in your default browser via `vite --open`.
 
 - Web Application: http://localhost:5173
 - Interactive API Documentation (Swagger UI): http://127.0.0.1:8000/docs
