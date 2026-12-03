@@ -121,7 +121,7 @@ function FlyToSelected({ selected, isNavigating }) {
 function AutoFitRoute({ routes, isNavigating, showRoutePreview }) {
   const map = useMap();
   useEffect(() => {
-    if (!isNavigating && !showRoutePreview && routes?.routes?.length > 0) {
+    if (!isNavigating && routes?.routes?.length > 0) {
       const allPoints = [];
       routes.routes.forEach((r) => {
         if (r.geometry && r.geometry.length > 0) {
@@ -135,21 +135,18 @@ function AutoFitRoute({ routes, isNavigating, showRoutePreview }) {
         }
       });
       if (allPoints.length > 0) {
-        map.fitBounds(allPoints, { padding: [50, 50], maxZoom: 15 });
+        if (showRoutePreview) {
+          map.fitBounds(allPoints, {
+            paddingTopLeft: [48, 320],
+            paddingBottomRight: [48, 48],
+            maxZoom: 15,
+          });
+        } else {
+          map.fitBounds(allPoints, { padding: [50, 50], maxZoom: 15 });
+        }
       }
     }
   }, [routes, isNavigating, showRoutePreview, map]);
-  return null;
-}
-
-// Smoothly zooms into center depot when route preview is triggered
-function CenterPreviewZoom({ showRoutePreview }) {
-  const map = useMap();
-  useEffect(() => {
-    if (showRoutePreview) {
-      map.flyTo(DEPOT_COORDS, 15, { duration: 1.1 });
-    }
-  }, [showRoutePreview, map]);
   return null;
 }
 
@@ -259,7 +256,6 @@ function MapView({
 
       <FlyToSelected selected={selectedOrder} isNavigating={isNavigating || showRoutePreview} />
       <AutoFitRoute routes={routes} isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
-      <CenterPreviewZoom showRoutePreview={showRoutePreview} />
       <CourierNavigationFocus isNavigating={isNavigating} courierPosition={courierPosition} />
       <AutoResizeMap isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
 

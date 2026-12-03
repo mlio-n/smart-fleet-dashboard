@@ -22,17 +22,17 @@ Denizli'de sabah gelen 34–40 siparişte iki büyük sorun var: 'Denizli Otogar
 
 ---
 
-## Slayt 3: Sistem Nasıl İşliyor? (4 Adımda Büyük Resim)  `[01:30 – 02:25 | 55 sn]`
+## ==🔴Slayt 3: Sistem Nasıl İşliyor? (4 Adımda Büyük Resim)  `[01:30 – 02:25 | 55 sn]`==
 **Kategori:** GENEL MİMARİ
 
-Sistemin tamamına sağdaki şemadan kuş bakışı bakalım. Dört net aşamamız var. Birinci adımda operatör siparişleri sisteme girer; arayüz hemen 'Beklemede' durumuna alır ve ekran kilitlenmez. İkinci adımda CBS tarafımız arka planda devreye girer: Her metin adresi enlem ve boylama çevirir, Denizli dışına taşan veya belirsiz kalanları yakalayıp 'Anomali' diye ayırır ve gerçek sokak mesafelerini hesaplar. Üçüncü adımda Evrimsel Hesaplama motorumuz devreye girer; 80 aday rotayı 250 nesil boyunca yarıştırarak 1000 kiloluk kapasiteyi aşmayan en kısa turu bulur. Dördüncü adımda ise sonuç hem şoförün ekranına adım adım 'Yolculuk Kartı' olarak düşer hem de QGIS gibi profesyonel CBS yazılımlarına aktarılmak üzere GeoJSON formatında indirilebilir.
+Sistemin tamamına sağdaki şemadan bakalım. Dört net aşamamız var. Birinci adımda operatör siparişleri sisteme girer; arayüz hemen 'Beklemede' durumuna alır ve ekran kilitlenmez. İkinci adımda CBS tarafımız arka planda devreye girer: Her metin adresi enlem ve boylama çevirir, Denizli dışına taşan veya belirsiz kalanları yakalayıp 'Anomali' diye ayırır ve gerçek sokak mesafelerini hesaplar. Üçüncü adımda Evrimsel Hesaplama motorumuz devreye girer; 80 aday rotayı 250 nesil boyunca yarıştırarak 1000 kiloluk kapasiteyi aşmayan en kısa turu bulur. Dördüncü adımda ise sonuç hem şoförün ekranına adım adım 'Yolculuk Kartı' olarak düşer hem de QGIS gibi profesyonel CBS yazılımlarına aktarılmak üzere GeoJSON formatında indirilebilir.
 
 ---
 
 ## Slayt 4: Adresten Haritaya: Geocoding ve Denizli Sınır Kalkanı  `[02:25 – 03:20 | 55 sn]`
 **Kategori:** CBS BÖLÜMÜ  ·  1 / 2
 
-CBS tarafımızın ilk kritik görevi: Yazılı bir adresi güvenilir bir harita noktasına dönüştürmek. Buna Geocoding diyoruz. Sistem OpenStreetMap Nominatim servisine 1.2 saniyelik kibar hız sınırıyla sorar. Ama Türkiye'deki adreslerde sık yaşanan bir sorun vardır: Kapı no veya mahalle detayı yüzünden arama boş dönebilir. Bunun için kodumuza Türkçe sokak fallback mekanizması ekledik; regex ile adresteki Cadde, Bulvar veya Sokak adını çekip Pamukkale ya da Merkezefendi ile yeniden sorgular. Asıl güvenlik ise sağdaki gerçek Denizli haritasında gördüğünüz 19 ilçeli sınır kalkanıdır. Shapely kütüphanesiyle Point-in-Polygon testi yapıyoruz ve sınırlara 750 metre tolerans ekliyoruz. Eğer adres sadece 'Denizli Türkiye' gibi çok genel kalırsa veya başka bir şehre çıkarsa sistem bunu ANOMALY olarak işaretler; operatör harita arayüzündeki ResolveModal ile tek tıkla düzeltir.
+CBS tarafımızın ilk kritik görevi: Yazılı bir adresi güvenilir bir harita noktasına dönüştürmek. Buna Geocoding diyoruz. Sistem OpenStreetMap Nominatim servisine 1.2 saniyelik hız sınırıyla sorar. Ama Türkiye'deki adreslerde sık yaşanan bir sorun vardır: Kapı no veya mahalle detayı yüzünden arama boş dönebilir. Bunun için kodumuza Türkçe sokak fallback mekanizması ekledik; regex ile adresteki Cadde, Bulvar veya Sokak adını çekip Pamukkale ya da Merkezefendi ile yeniden sorgular. Asıl güvenlik ise sağdaki gerçek Denizli haritasında gördüğünüz 19 ilçeli sınır kalkanıdır. Shapely kütüphanesiyle Point-in-Polygon testi yapıyoruz ve sınırlara 750 metre tolerans ekliyoruz. Eğer adres sadece 'Denizli Türkiye' gibi çok genel kalırsa veya başka bir şehre çıkarsa sistem bunu ANOMALY olarak işaretler; operatör harita arayüzündeki ResolveModal ile tek tıkla düzeltir.
 
 ---
 

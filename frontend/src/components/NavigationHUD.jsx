@@ -15,83 +15,144 @@ function NavigationHUD({
 }) {
   if (!isNavigating && !showRoutePreview) return null;
 
-  const firstDeliveryStop = deliveryStops[0] || null;
+  const primaryRoute = routes?.routes?.[0];
+  const totalDistanceKm = ((routes?.total_distance_m || 0) / 1000).toFixed(1);
+  const estimatedMins = primaryRoute?.duration_minutes
+    ? Math.round(primaryRoute.duration_minutes)
+    : Math.round(((routes?.total_distance_m || 0) / 1000) * 2.2);
+  const totalWeightKg = deliveryStops.reduce((sum, s) => sum + (Number(s.weight_kg) || 0), 0);
+  const formattedWeight = Number.isInteger(totalWeightKg)
+    ? String(totalWeightKg)
+    : totalWeightKg.toFixed(1);
+  const history = Array.isArray(routes?.history) ? routes.history : [];
+  const firstGen = history[0];
+  const lastGen = history[history.length - 1];
+  const unassignedCount = routes?.unassigned_orders?.length || 0;
 
   return (
     <div className="fixed top-4 sm:top-8 left-1/2 -translate-x-1/2 z-[2000] glass-panel rounded-3xl p-4 sm:p-6 w-[calc(100vw-1.5rem)] sm:w-11/12 max-w-xl max-h-[88vh] overflow-y-auto shadow-xl shadow-green-900/10 animate-hud-in pointer-events-auto">
       {/* Glass specular top reflection highlight */}
       <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
 
-      {/* Total Route Mini Banner */}
-      {routes?.total_distance_m && (
+      {/* Total Route Mini Banner (only during active navigation) */}
+      {isNavigating && routes?.total_distance_m && (
         <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-700 glass-card rounded-xl px-4 py-2.5 mb-4 border border-white/60">
           <span className="flex items-center gap-2 text-green-800 font-semibold">
             <span className="w-2 h-2 rounded-full bg-green-600 inline-block animate-pulse"></span>
             Optimum Dağıtım Rotası
           </span>
           <span className="font-semibold text-zinc-800">
-            {(routes.total_distance_m / 1000).toFixed(1)} km · ~{Math.round((routes.total_distance_m / 1000) * 2.2)} dk · {deliveryStops.length} Durak
+            {totalDistanceKm} km · ~{estimatedMins} dk · {deliveryStops.length} Durak
           </span>
         </div>
       )}
 
-      {/* ── Mode 1: Route Ready Preview Card ("Yolculuğa Başla") ── */}
+      {/* ── Mode 1: Optimum Dağıtım Rotası Özeti ("Yolculuğa Başla") ── */}
       {showRoutePreview && !isNavigating ? (
         <div className="relative">
-          {/* Top Status & Close Header */}
-          <div className="flex items-center justify-between border-b border-zinc-200/60 pb-3.5 mb-4">
-            <div className="flex items-center gap-2">
-              <span className="flex h-2.5 w-2.5 relative">
+          {/* Top Title & Close Header */}
+          <div className="flex items-center justify-between border-b border-zinc-200/60 pb-3.5 mb-4 gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-2.5 w-2.5 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
               </span>
-              <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-3 py-1 text-xs font-medium">
-                Rota Hazır · Başlangıç
+              <h3 className="text-base sm:text-lg font-semibold text-zinc-900 tracking-tight truncate">
+                Optimum Dağıtım Rotası
+              </h3>
+              <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0">
+                Rota Özeti
               </span>
             </div>
 
             <button
               type="button"
               onClick={onClosePreview}
-              className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
+              className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer shrink-0"
             >
               ✕ Kapat
             </button>
           </div>
 
-          {/* Target Customer Info */}
-          <div className="mb-5">
-            <span className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
-              İlk Hedef Müşteri
-            </span>
-            <h3 className="text-lg sm:text-xl font-semibold text-zinc-900 truncate mt-1">
-              {firstDeliveryStop?.customer_name || 'Dağıtım Başlangıcı'}
-            </h3>
-            <p className="text-xs text-zinc-600 font-normal leading-relaxed mt-1 line-clamp-2">
-              {firstDeliveryStop?.raw_address || 'Merkez Dağıtım Deposu (Ana Üs)'}
-            </p>
-
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 text-center text-sm font-medium glass-card rounded-2xl p-3 sm:p-4 border border-white/60">
-              <div>
-                <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Mesafe</span>
-                <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
-                  {distanceToNextStop} km
-                </strong>
-              </div>
-              <div className="border-x border-zinc-200/60 px-1">
-                <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Tahmini Varış</span>
-                <strong className="text-green-700 font-semibold text-sm sm:text-base">
-                  ~{Math.max(1, Math.round(distanceToNextStop * 2.2))} dk
-                </strong>
-              </div>
-              <div>
-                <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Ağırlık</span>
-                <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
-                  {firstDeliveryStop?.weight_kg ?? 1} kg
-                </strong>
-              </div>
+          {/* 4-Cell Route KPI Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 text-center text-sm font-medium glass-card rounded-2xl p-3 sm:p-4 border border-white/60 mb-3.5">
+            <div>
+              <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Toplam Mesafe</span>
+              <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
+                {totalDistanceKm} km
+              </strong>
+            </div>
+            <div>
+              <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Tahmini Süre</span>
+              <strong className="text-green-700 font-semibold text-sm sm:text-base">
+                ~{estimatedMins} dk
+              </strong>
+            </div>
+            <div>
+              <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Teslimat</span>
+              <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
+                {deliveryStops.length} Durak
+              </strong>
+            </div>
+            <div>
+              <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Toplam Yük</span>
+              <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
+                {formattedWeight} / 1000 kg
+              </strong>
             </div>
           </div>
+
+          {/* GA & GIS Solver Summary Bar */}
+          <div className="glass-card rounded-xl px-3.5 py-2 mb-3.5 border border-white/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-green-800 font-semibold">OSRM Yol Ağı · Genetik Algoritma</span>
+            {firstGen && lastGen && (
+              <span className="text-zinc-700 font-medium tabular-nums">
+                {unassignedCount === 0 && firstGen.best_fitness < 1_000_000
+                  ? `Nesil ${firstGen.generation}: ${(firstGen.best_fitness / 1000).toFixed(1)} km → Nesil ${lastGen.generation}: ${(lastGen.best_fitness / 1000).toFixed(1)} km`
+                  : `${lastGen.generation} nesil`}
+              </span>
+            )}
+          </div>
+
+          {/* Planned Delivery Stop Sequence */}
+          <div className="mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+              <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">
+                Planlanan Teslimat Sırası
+              </span>
+              <span className="text-[11px] text-zinc-500">
+                Merkez Depo başlangıç ve dönüşlü tam tur
+              </span>
+            </div>
+
+            <div className="max-h-40 overflow-y-auto glass-card rounded-2xl border border-white/60 divide-y divide-zinc-200/60">
+              {deliveryStops.map((stop, idx) => (
+                <div
+                  key={stop.order_id ?? `${stop.node}-${idx}`}
+                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-5 h-5 rounded-full bg-green-100 text-green-800 border border-green-200/80 font-semibold text-[11px] flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-zinc-900 truncate">{stop.customer_name}</p>
+                      <p className="text-[11px] text-zinc-600 truncate">{stop.raw_address}</p>
+                    </div>
+                  </div>
+                  <span className="font-semibold text-zinc-700 shrink-0 tabular-nums">
+                    {stop.weight_kg ?? 1} kg
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {unassignedCount > 0 && (
+            <div className="mb-4 p-2.5 rounded-xl bg-amber-50/90 border border-amber-300/80 text-amber-900 text-xs font-medium">
+              {unassignedCount} sipariş araç kapasitesi nedeniyle rotaya atanamadı.
+            </div>
+          )}
 
           {/* Yolculuğa Başla Button */}
           <button
