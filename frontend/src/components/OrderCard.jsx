@@ -1,6 +1,14 @@
 import { memo } from 'react';
 import { STATUS_LABELS, STATUS_TAG_CLASSES } from '../constants';
 
+const STATUS_ROW_CLASSES = {
+  PENDING: 'sf-order-row--pending',
+  ANOMALY: 'sf-order-row--anomaly',
+  RESOLVED_MANUALLY: 'sf-order-row--resolved',
+  ROUTED: 'sf-order-row--routed',
+  DELIVERED: 'sf-order-row--delivered',
+};
+
 function OrderCard({
   order,
   onResolve,
@@ -11,6 +19,8 @@ function OrderCard({
 }) {
   const statusLabel = STATUS_LABELS[order.status] || STATUS_LABELS.PENDING;
   const statusClass = STATUS_TAG_CLASSES[order.status] || STATUS_TAG_CLASSES.PENDING;
+  const rowStatusClass = STATUS_ROW_CLASSES[order.status] || '';
+  const hasLocation = order.latitude != null && order.longitude != null;
 
   return (
     <div
@@ -23,7 +33,7 @@ function OrderCard({
           onSelect?.(order);
         }
       }}
-      className={`sf-order-row ${isSelected ? 'is-selected' : ''}`}
+      className={`sf-order-row ${rowStatusClass} ${isSelected ? 'is-selected' : ''}`}
     >
       <div className="sf-order-top">
         <span className="sf-order-id">#{order.id}</span>
@@ -58,11 +68,12 @@ function OrderCard({
       <div className="sf-order-footer">
         <div className="sf-order-meta">
           <span>
-            Rank <strong>{order.place_rank ?? '—'}</strong>
-          </span>
-          <span>
             <strong>{order.weight}</strong> kg
           </span>
+          <span>
+            Rank <strong>{order.place_rank ?? '—'}</strong>
+          </span>
+          {!hasLocation && <span className="sf-order-unlocated">Konum yok</span>}
         </div>
 
         {order.status === 'ANOMALY' && (
@@ -83,7 +94,7 @@ function OrderCard({
                 e.stopPropagation();
                 onResolve?.(order);
               }}
-              className="sf-btn sf-btn--sm sf-btn--primary"
+              className="sf-btn sf-btn--sm sf-btn--resolve"
             >
               Çöz
             </button>
