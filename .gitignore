@@ -51,6 +51,10 @@ htmlcov/
 # MyPy
 .mypy_cache/
 
-# Local helper scripts (allow only start_all.bat)
+# Office temp lock files
+~$*
+
+# Local helper scripts (allow only start_all.bat and stop_all.bat)
 *.bat
 !start_all.bat
+!stop_all.bat
