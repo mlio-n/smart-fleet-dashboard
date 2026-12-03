@@ -164,9 +164,6 @@ export default function NewOrderModal({ onClose, onCreated }) {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
             </span>
             <h3 id="new-order-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Sipariş Girişi</h3>
-            <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium">
-              Yeni Kayıt
-            </span>
           </div>
 
           <button
@@ -198,7 +195,7 @@ export default function NewOrderModal({ onClose, onCreated }) {
             className="py-2.5 px-3.5 rounded-2xl border border-green-200/70 glass-card hover:!bg-green-50/70 disabled:opacity-50 text-green-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-green-600"></span>
-            + Hızlı Gerçek Sipariş
+            + Hazır Gerçek Sipariş
           </button>
           <button
             type="button"
@@ -207,32 +204,30 @@ export default function NewOrderModal({ onClose, onCreated }) {
             className="py-2.5 px-3.5 rounded-2xl border border-rose-200/70 glass-card hover:!bg-rose-50/70 disabled:opacity-50 text-rose-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
           >
             <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-            + Anomali Sipariş Ekle
+            + Hazır Anomali Sipariş
           </button>
         </div>
 
-        {/* Fixed-Height Feedback Slot */}
-        <div className="min-h-10 mb-4 flex items-center">
-          {error ? (
-            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border border-rose-200 bg-rose-50/85 text-rose-700 truncate">
-              <span className="truncate">{error}</span>
-            </div>
-          ) : notification ? (
-            <div
-              className={`w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border transition-all duration-200 truncate ${
-                notification.type === 'success'
-                  ? 'bg-green-50/85 border-green-300/80 text-green-800'
-                  : 'bg-amber-50/85 border-amber-300/80 text-amber-800'
-              }`}
-            >
-              <span className="truncate">{notification.text}</span>
-            </div>
-          ) : (
-            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-[11px] font-normal text-zinc-600 border border-dashed border-zinc-300/80 glass-card">
-              <span>Rastgele örnek veri için yukarıdaki hızlı butonları kullanabilirsiniz.</span>
-            </div>
-          )}
-        </div>
+        {/* Feedback Slot */}
+        {(error || notification) && (
+          <div className="min-h-10 mb-4 flex items-center">
+            {error ? (
+              <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border border-rose-200 bg-rose-50/85 text-rose-700 truncate">
+                <span className="truncate">{error}</span>
+              </div>
+            ) : (
+              <div
+                className={`w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border transition-all duration-200 truncate ${
+                  notification.type === 'success'
+                    ? 'bg-green-50/85 border-green-300/80 text-green-800'
+                    : 'bg-amber-50/85 border-amber-300/80 text-amber-800'
+                }`}
+              >
+                <span className="truncate">{notification.text}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Manual Inputs Section (Glass Card Enclosure) */}
         <div className="glass-card rounded-2xl p-4 sm:p-5 border border-white/60 mb-5 flex flex-col gap-4">
