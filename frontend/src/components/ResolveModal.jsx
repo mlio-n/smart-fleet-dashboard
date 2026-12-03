@@ -3,13 +3,6 @@ import { resolveAnomaly } from '../api';
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
-const INPUT_CLASS =
-  'mt-1.5 block w-full bg-zinc-50 rounded-xl border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition';
-
-/**
- * Extract street/avenue name and district for Nominatim fallback when an exact
- * Turkish address returns zero matches.
- */
 function extractStreetFallback(rawAddress) {
   if (!rawAddress) return null;
   const match = rawAddress.match(
@@ -68,7 +61,7 @@ export default function ResolveModal({ order, onClose, onResolved }) {
     e.preventDefault();
     const addressQuery = form.correct_address.trim();
     if (!addressQuery) {
-      setError('Adres bulunamadı, lütfen daha açık yazın');
+      setError('Adres bulunamadı, lütfen daha açık yazın.');
       return;
     }
 
@@ -86,7 +79,7 @@ export default function ResolveModal({ order, onClose, onResolved }) {
       }
 
       if (!Array.isArray(results) || results.length === 0) {
-        setError('Adres bulunamadı, lütfen daha açık yazın');
+        setError('Adres bulunamadı, lütfen daha açık yazın.');
         setLoading(false);
         return;
       }
@@ -95,7 +88,7 @@ export default function ResolveModal({ order, onClose, onResolved }) {
       const new_longitude = parseFloat(results[0].lon);
 
       if (Number.isNaN(new_latitude) || Number.isNaN(new_longitude)) {
-        setError('Adres bulunamadı, lütfen daha açık yazın');
+        setError('Adres bulunamadı, lütfen daha açık yazın.');
         setLoading(false);
         return;
       }
@@ -121,94 +114,87 @@ export default function ResolveModal({ order, onClose, onResolved }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="resolve-modal-title"
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-zinc-950/20 p-3 sm:p-4 backdrop-blur-sm animate-fade-backdrop"
+      className="sf-modal-backdrop"
       onClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 animate-modal-in relative shadow-xl shadow-green-900/10 flex flex-col gap-4"
+        className="sf-modal sf-ticks"
       >
-        {/* Specular highlight border effect at top */}
-        <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
-
-        <div className="flex items-center justify-between pb-4 border-b border-zinc-200/70">
-          <div className="flex items-start gap-2.5">
-            <span className="flex h-2.5 w-2.5 relative mt-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
-            </span>
-            <div>
-              <h3 id="resolve-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Anomali Çözümü</h3>
-              <p className="text-xs text-zinc-600 font-normal mt-0.5">Sipariş #{order.id} — {order.customer_name}</p>
-            </div>
+        <div className="sf-modal-head">
+          <div>
+            <h2 id="resolve-modal-title" className="sf-modal-title">Anomali çözümü</h2>
+            <p className="sf-modal-sub">
+              Sipariş #{order.id}, {order.customer_name}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
-          >
-            ✕ Kapat
+          <button type="button" onClick={onClose} className="sf-btn sf-btn--sm">
+            Kapat
           </button>
         </div>
 
         {error && (
-          <div className="rounded-xl bg-rose-50/85 border border-rose-200/70 p-3 text-xs text-rose-700 font-medium">
+          <div role="alert" className="sf-banner sf-banner--error">
             {error}
           </div>
         )}
 
-        <div className="glass-card rounded-2xl p-4 sm:p-6 border border-white/60 flex flex-col gap-4">
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Doğru Açık Adres</span>
+        <div className="sf-modal-body">
+          <div className="sf-field">
+            <label htmlFor="resolve-address" className="sf-field-label">
+              Doğru açık adres
+            </label>
             <input
+              id="resolve-address"
+              name="correct_address"
               type="text"
               required
               value={form.correct_address}
               onChange={set('correct_address')}
               placeholder="Örn: Çamlaraltı Mah., Çamlık Caddesi, Pamukkale, Denizli"
-              className={INPUT_CLASS}
+              className="sf-input"
             />
-          </label>
+          </div>
 
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Destek Temsilcisi Adı</span>
+          <div className="sf-field">
+            <label htmlFor="resolve-agent" className="sf-field-label">
+              Destek temsilcisi adı
+            </label>
             <input
+              id="resolve-agent"
+              name="resolved_by"
               type="text"
               required
               value={form.resolved_by}
               onChange={set('resolved_by')}
               placeholder="Örn: ahmet.destek"
-              className={INPUT_CLASS}
+              className="sf-input"
             />
-          </label>
+          </div>
 
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Açıklama / Not (Opsiyonel)</span>
+          <div className="sf-field">
+            <label htmlFor="resolve-note" className="sf-field-label">
+              Açıklama / not (opsiyonel)
+            </label>
             <textarea
+              id="resolve-note"
+              name="support_note"
               rows={2}
               value={form.support_note}
               onChange={set('support_note')}
               placeholder="Örn: Müşteri adresi telefonla teyit edilerek düzeltildi."
-              className={`${INPUT_CLASS} resize-none`}
+              className="sf-input sf-textarea"
             />
-          </label>
+          </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200/70">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-zinc-700 hover:bg-zinc-100 rounded-2xl px-5 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
-          >
+        <div className="sf-modal-foot">
+          <button type="button" onClick={onClose} className="sf-btn">
             İptal
           </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-green-700 hover:bg-green-800 text-white rounded-2xl py-3.5 px-6 text-sm font-medium shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
-          >
-            {loading ? 'Adres Çözümleniyor...' : 'Anomaliyi Çöz'}
+          <button type="submit" disabled={loading} className="sf-btn sf-btn--primary">
+            {loading ? 'Adres çözümleniyor…' : 'Anomaliyi çöz'}
           </button>
         </div>
       </form>
