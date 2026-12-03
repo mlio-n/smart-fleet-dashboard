@@ -51,7 +51,7 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 ### 4. Interactive Command Center & Driver Navigation Mode
 - Full-Viewport Underlay Map: The Leaflet map spans the entire browser viewport behind floating glassmorphic interface panels.
 - Resizable Glassmorphic Sidebar: Operators can drag the sidebar border to expand or contract the order list between 250px and 850px, with typography and UI elements scaling proportionally.
-- Driver Navigation HUD: When routes are generated, the sidebar and stats bar transition off-screen and a floating HUD panel appears at the top—first in route preview mode ("Yolculuğa Başla") and then in active driving mode. The HUD displays current stop index, target customer details, Haversine distance to the next stop, estimated arrival time, and a single-click action to mark orders as DELIVERED and advance to the next delivery waypoint.
+- Driver Navigation HUD: When routes are generated (or opened via **"Yolculuk Kartını Aç"**), the sidebar and stats bar transition off-screen and a floating HUD opens first in the expanded **"Optimum Dağıtım Rotası"** route overview mode (total/remaining distance, duration, remaining stop count and load vs 1000 kg capacity, GA convergence summary, and **"Teslimat Sırası"** list keeping completed stops tagged **"Teslim Edildi"**) with **"Yolculuğa Başla"** (or **"Yolculuğa Devam Et"** on partial drives). Clicking **"Yolculuğa Başla"** enters active step-by-step navigation for the remaining undelivered stops, displaying the current stop index, target customer details, Haversine distance, estimated arrival time, and **"Teslim Edildi"** to mark the order `DELIVERED` and advance. Clicking **"Sürüşten Çık"** returns directly to the **Optimum Dağıtım Rotası** overview.
 - Route Visualizer: Highlights the active travel leg in blue while fading completed legs and displaying a dedicated depot marker and an active vehicle marker during navigation.
 - Unified Modal & Card UI Language (Arayüz İyileştirmesi): Synchronized `OrderCard`, `ResolveModal`, `NewOrderModal`, `RoutePanel`, and `NavigationHUD` with `rounded-3xl` surfaces, layered `shadow-xl shadow-green-900/10` depth shadows, light `bg-gray-50` `rounded-xl` inputs featuring `focus:ring-2 focus:ring-green-500` focus highlights, and unified `bg-green-700` `rounded-2xl` primary action buttons.
 - Conditional Route Panel State Flow & GeoJSON Export: `RoutePanel` triggers single-vehicle optimization (`1` vehicle, `1000 kg`) and, once routes are generated, displays total distance/duration summary metrics, **"Yolculuk Kartını Aç"**, and **"GeoJSON İndir"** (`GET /routes/export`) to download the route and stops as a QGIS-ready GeoJSON `FeatureCollection`. The sidebar **"Temizle"** button invokes `DELETE /orders` to clear all orders and any stored route plan (while `POST /routes/reset` remains available via API to clear routes and revert `ROUTED` orders without deleting orders).
@@ -65,8 +65,10 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 smart-fleet-dashboard/
 |-- main.py                  # Root application entrypoint (forwards to backend)
 |-- requirements.txt         # Python runtime dependencies
-|-- start_all.bat            # Dual-service one-click launcher for Windows
+|-- start_all.bat            # Zero-window background launcher (FastAPI + Vite + browser)
+|-- stop_all.bat             # One-click stopper for background backend/frontend servers
 |-- scripts/
+|   |-- dev_servers.ps1      # Hidden background process & port lifecycle helper
 |   `-- seed_demo.py         # Demo dataset loader (38 Denizli orders incl. 4 anomalies)
 |-- backend/
 |   |-- main.py              # FastAPI application bootstrap, CORS, router registrations
@@ -188,7 +190,7 @@ The response includes `history`: a list of per-generation convergence metrics (`
 - Node.js 20.19+ (or 22.12+) with npm
 
 ### Quick Start (Windows)
-Double-click the `start_all.bat` script in the root directory. It uses `.venv\Scripts\python.exe` (when present) to launch FastAPI and Vite in minimized windows and automatically opens `http://localhost:5173` in your default browser via `vite --open`.
+Double-click `start_all.bat` in the root directory. It stops any stale listeners on ports `8000`/`5173`, starts FastAPI (using `.venv\Scripts\python.exe` when present) and Vite silently in the background with zero console windows (writing logs under `logs/`), and opens `http://localhost:5173` once ready. Double-click `stop_all.bat` to terminate both background servers.
 
 - Web Application: http://localhost:5173
 - Interactive API Documentation (Swagger UI): http://127.0.0.1:8000/docs

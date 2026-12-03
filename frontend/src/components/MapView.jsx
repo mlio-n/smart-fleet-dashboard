@@ -4,18 +4,6 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, ZoomControl }
 import 'leaflet/dist/leaflet.css';
 import { DEPOT_COORDS, DEFAULT_MAP_ZOOM, STATUS_COLORS, ROUTE_COLORS } from '../constants';
 
-// Fix default marker icons for Vite
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-delete L.Icon.Default.prototype._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-});
-
 // Custom depot icon (Denizlispor Green & Black)
 const DEPOT_ICON = L.divIcon({
   className: '',
@@ -185,24 +173,30 @@ function MapView({
   showRoutePreview = false,
   currentStopIndex = 0,
   deliveryStops = [],
+  allDeliveryStops,
+  activeLegIndex,
+  completedLegCount = 0,
 }) {
   const ordersWithCoords = useMemo(
     () => orders.filter((o) => o.latitude != null && o.longitude != null),
     [orders]
   );
 
+  const baseStops = allDeliveryStops || deliveryStops;
+  const resolvedActiveLeg = activeLegIndex ?? currentStopIndex;
+
   // Active courier location in Navigation mode (starts at depot, moves to last delivered stop)
   const courierPosition = useMemo(() => {
     if (!isNavigating) return null;
-    if (currentStopIndex === 0 || !deliveryStops || deliveryStops.length === 0) {
+    if (resolvedActiveLeg === 0 || !baseStops || baseStops.length === 0) {
       return DEPOT_COORDS;
     }
-    const prev = deliveryStops[currentStopIndex - 1];
+    const prev = baseStops[resolvedActiveLeg - 1];
     if (prev && prev.lat != null && prev.lon != null) {
       return [prev.lat, prev.lon];
     }
     return DEPOT_COORDS;
-  }, [isNavigating, currentStopIndex, deliveryStops]);
+  }, [isNavigating, resolvedActiveLeg, baseStops]);
 
   // Extract turn-by-turn road legs for the primary vehicle route
   const primaryRoute = routes?.routes?.[0];
@@ -318,13 +312,13 @@ function MapView({
           let weight = 4.5;
           let dashArray = null;
 
-          if (legIdx < currentStopIndex) {
+          if (legIdx < resolvedActiveLeg) {
             // Past leg: sönük yeşil (faded muted green with dash)
             color = '#86efac';
             opacity = 0.35;
             weight = 3.5;
             dashArray = '6, 6';
-          } else if (legIdx === currentStopIndex) {
+          } else if (legIdx === resolvedActiveLeg) {
             // Active leg (arabanın olduğu yerden gideceği yer): standout vibrant navigation blue
             color = '#2563eb';
             opacity = 1.0;
@@ -340,6 +334,25 @@ function MapView({
                 weight,
                 opacity,
                 dashArray,
+                lineJoin: 'round',
+                lineCap: 'round',
+              }}
+            />
+          );
+        })
+      ) : completedLegCount > 0 && routeLegs.length > 0 ? (
+        /* Partial-drive Overview Mode: dimmed completed legs, solid remaining legs */
+        routeLegs.map((legPositions, legIdx) => {
+          const isCompleted = legIdx < completedLegCount;
+          return (
+            <Polyline
+              key={`partial-leg-${legIdx}`}
+              positions={legPositions}
+              pathOptions={{
+                color: isCompleted ? '#86efac' : '#15803d',
+                weight: isCompleted ? 3.5 : 5,
+                opacity: isCompleted ? 0.35 : 0.9,
+                dashArray: isCompleted ? '6, 6' : null,
                 lineJoin: 'round',
                 lineCap: 'round',
               }}

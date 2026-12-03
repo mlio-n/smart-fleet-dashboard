@@ -87,7 +87,6 @@ export default function ResolveModal({ order, onClose, onResolved }) {
 
       if (!Array.isArray(results) || results.length === 0) {
         setError('Adres bulunamadı, lütfen daha açık yazın');
-        setLoading(false);
         return;
       }
 
@@ -96,7 +95,6 @@ export default function ResolveModal({ order, onClose, onResolved }) {
 
       if (Number.isNaN(new_latitude) || Number.isNaN(new_longitude)) {
         setError('Adres bulunamadı, lütfen daha açık yazın');
-        setLoading(false);
         return;
       }
 

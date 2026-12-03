@@ -7,7 +7,7 @@ import NewOrderModal from './components/NewOrderModal';
 import RoutePanel from './components/RoutePanel';
 import MapView from './components/MapView';
 import NavigationHUD from './components/NavigationHUD';
-import { calculateDistanceKm } from './utils/geo';
+import { calculateDistanceKm, calculatePolylineDistanceM } from './utils/geo';
 import { REFRESH_MS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH, DEPOT_COORDS } from './constants';
 
 export default function App() {
@@ -42,6 +42,9 @@ export default function App() {
   const [isNavigating, setIsNavigating] = useState(false);
   const [showRoutePreview, setShowRoutePreview] = useState(false);
   const [currentStopIndex, setCurrentStopIndex] = useState(0);
+  const [completedOrderIds, setCompletedOrderIds] = useState(() => new Set());
+  const [deletedOrderIds, setDeletedOrderIds] = useState(() => new Set());
+  const [tripStops, setTripStops] = useState(null);
 
   // ─── Resizable Sidebar State (Default 25%) ─────────────────────────
   const [sidebarWidth, setSidebarWidth] = useState(() => {
@@ -135,6 +138,11 @@ export default function App() {
     try {
       await deleteOrder(orderId);
       setSelectedOrder((current) => (current?.id === orderId ? null : current));
+      setDeletedOrderIds((prev) => {
+        const next = new Set(prev);
+        next.add(orderId);
+        return next;
+      });
       refresh();
     } catch (err) {
       showToast(err.response?.data?.detail || 'Sipariş silinirken hata oluştu.');
@@ -147,6 +155,9 @@ export default function App() {
       await clearAllOrders();
       setSelectedOrder(null);
       setRoutes(null);
+      setCompletedOrderIds(new Set());
+      setDeletedOrderIds(new Set());
+      setTripStops(null);
       setShowRoutePreview(false);
       setIsNavigating(false);
       setCurrentStopIndex(0);
@@ -173,22 +184,103 @@ export default function App() {
   const activeRoute = routes?.routes?.[0];
   const allStops = useMemo(() => activeRoute?.stops || [], [activeRoute]);
 
-  // Filter only customer delivery stops (ignoring starting depot)
-  const deliveryStops = useMemo(() => {
-    return allStops.filter((s) => s.node !== 'DEPOT');
-  }, [allStops]);
+  const deliveredIdSet = useMemo(() => {
+    const next = new Set(completedOrderIds);
+    orders.forEach((o) => {
+      if (o.status === 'DELIVERED') {
+        next.add(o.id);
+      }
+    });
+    return next;
+  }, [completedOrderIds, orders]);
 
-  // Current target customer stop
-  const currentTargetStop = deliveryStops[currentStopIndex] || null;
+  const allRouteDeliveryStops = useMemo(() => {
+    return allStops
+      .filter((s) => s.node !== 'DEPOT' && !deletedOrderIds.has(s.order_id))
+      .map((s, idx) => ({
+        ...s,
+        originalStopIndex: idx,
+        isDelivered: deliveredIdSet.has(s.order_id),
+      }));
+  }, [allStops, deletedOrderIds, deliveredIdSet]);
+
+  const remainingDeliveryStops = useMemo(() => {
+    return allRouteDeliveryStops.filter((s) => !s.isDelivered);
+  }, [allRouteDeliveryStops]);
+
+  const deliveredCount = allRouteDeliveryStops.length - remainingDeliveryStops.length;
+
+  const legDistancesM = useMemo(
+    () =>
+      Array.isArray(activeRoute?.legs_geometry)
+        ? activeRoute.legs_geometry.map(calculatePolylineDistanceM)
+        : [],
+    [activeRoute]
+  );
+
+  const remainingMetrics = useMemo(() => {
+    const totalDistanceM = routes?.total_distance_m || 0;
+    const totalDurationMins = activeRoute?.duration_minutes
+      ? Math.round(activeRoute.duration_minutes)
+      : Math.round((totalDistanceM / 1000) * 2.2);
+
+    if (deliveredCount === 0) {
+      return { distanceM: totalDistanceM, durationMins: totalDurationMins };
+    }
+    if (remainingDeliveryStops.length === 0) {
+      return { distanceM: 0, durationMins: 0 };
+    }
+
+    const firstOrigIdx = remainingDeliveryStops[0].originalStopIndex;
+    if (legDistancesM.length > firstOrigIdx) {
+      const totalPolyM = legDistancesM.reduce((sum, dist) => sum + dist, 0);
+      const remPolyM = legDistancesM.slice(firstOrigIdx).reduce((sum, dist) => sum + dist, 0);
+      if (totalPolyM > 0) {
+        const ratio = remPolyM / totalPolyM;
+        return {
+          distanceM: Math.round(totalDistanceM * ratio),
+          durationMins: Math.max(1, Math.round(totalDurationMins * ratio)),
+        };
+      }
+    }
+
+    const origin =
+      firstOrigIdx > 0
+        ? allRouteDeliveryStops[firstOrigIdx - 1]
+        : { lat: DEPOT_COORDS[0], lon: DEPOT_COORDS[1] };
+    let distKm = 0;
+    let prevPt = origin;
+    for (const stop of remainingDeliveryStops) {
+      distKm += calculateDistanceKm(prevPt.lat, prevPt.lon, stop.lat, stop.lon);
+      prevPt = stop;
+    }
+    distKm += calculateDistanceKm(prevPt.lat, prevPt.lon, DEPOT_COORDS[0], DEPOT_COORDS[1]);
+    return {
+      distanceM: Math.round(distKm * 1000),
+      durationMins: Math.max(1, Math.round(distKm * 2.2)),
+    };
+  }, [routes, activeRoute, legDistancesM, deliveredCount, remainingDeliveryStops, allRouteDeliveryStops]);
+
+  const sessionStops = isNavigating ? (tripStops || remainingDeliveryStops) : remainingDeliveryStops;
+  const currentTargetStop = isNavigating ? (sessionStops[currentStopIndex] || null) : null;
+  const activeLegIndex = currentTargetStop
+    ? currentTargetStop.originalStopIndex
+    : allRouteDeliveryStops.length;
+  const completedLegCount =
+    remainingDeliveryStops.length > 0
+      ? remainingDeliveryStops[0].originalStopIndex
+      : allRouteDeliveryStops.length;
 
   // Previous stop location for distance calculation
   const prevStop = useMemo(() => {
-    if (currentStopIndex === 0) {
-      // First stop: origin is depot (courier starting point)
+    if (!currentTargetStop) {
       return allStops[0] || { lat: DEPOT_COORDS[0], lon: DEPOT_COORDS[1] };
     }
-    return deliveryStops[currentStopIndex - 1] || allStops[0];
-  }, [currentStopIndex, deliveryStops, allStops]);
+    if (currentTargetStop.originalStopIndex > 0) {
+      return allRouteDeliveryStops[currentTargetStop.originalStopIndex - 1] || allStops[0];
+    }
+    return allStops[0] || { lat: DEPOT_COORDS[0], lon: DEPOT_COORDS[1] };
+  }, [currentTargetStop, allRouteDeliveryStops, allStops]);
 
   // Distance from previous stop to current stop
   const distanceToNextStop = useMemo(() => {
@@ -201,21 +293,33 @@ export default function App() {
     );
   }, [prevStop, currentTargetStop]);
 
-  // Start Navigation Journey (Zooms directly to courier's center location)
+  // Start Navigation Journey (Zooms directly to courier's current location)
   const handleStartJourney = useCallback((routeData) => {
     if (routeData) setRoutes(routeData);
+    setTripStops(remainingDeliveryStops);
     setShowRoutePreview(false);
     setIsNavigating(true);
     setCurrentStopIndex(0);
-    setSelectedOrder(null); // Lets MapView zoom directly to courier center
-  }, []);
+    setSelectedOrder(null);
+  }, [remainingDeliveryStops]);
 
-  // Exit Navigation Mode
+  // Exit active driving step and return to Optimum Dağıtım Rotası overview
   const handleExitNavigation = useCallback(() => {
     setIsNavigating(false);
-    setShowRoutePreview(false);
+    setTripStops(null);
     setCurrentStopIndex(0);
     setSelectedOrder(null);
+    setShowRoutePreview(true);
+  }, []);
+
+  // Finish completed route and return cleanly to main workspace
+  const handleFinishRoute = useCallback(() => {
+    setIsNavigating(false);
+    setShowRoutePreview(false);
+    setTripStops(null);
+    setCurrentStopIndex(0);
+    setSelectedOrder(null);
+    setRoutes(null);
   }, []);
 
   const handleClosePreview = useCallback(() => {
@@ -228,6 +332,11 @@ export default function App() {
 
   const handleRoutesGenerated = useCallback((data) => {
     setRoutes(data);
+    setCompletedOrderIds(new Set());
+    setDeletedOrderIds(new Set());
+    setTripStops(null);
+    setCurrentStopIndex(0);
+    setIsNavigating(false);
     setShowRoutePreview(true);
     refresh();
   }, [refresh]);
@@ -238,7 +347,13 @@ export default function App() {
 
     try {
       if (currentTargetStop.order_id) {
-        await updateOrder(currentTargetStop.order_id, { status: 'DELIVERED' });
+        const deliveredId = currentTargetStop.order_id;
+        await updateOrder(deliveredId, { status: 'DELIVERED' });
+        setCompletedOrderIds((prev) => {
+          const next = new Set(prev);
+          next.add(deliveredId);
+          return next;
+        });
       }
     } catch (err) {
       console.error('Could not update order status to DELIVERED:', err);
@@ -273,7 +388,10 @@ export default function App() {
           isNavigating={isNavigating}
           showRoutePreview={showRoutePreview}
           currentStopIndex={currentStopIndex}
-          deliveryStops={deliveryStops}
+          deliveryStops={remainingDeliveryStops}
+          allDeliveryStops={allRouteDeliveryStops}
+          activeLegIndex={activeLegIndex}
+          completedLegCount={completedLegCount}
         />
       </div>
 
@@ -471,6 +589,10 @@ export default function App() {
         {/* Route generation panel with Start Journey trigger */}
         <RoutePanel
           routes={routes}
+          remainingDistanceM={remainingMetrics.distanceM}
+          remainingDurationMins={remainingMetrics.durationMins}
+          remainingStopCount={remainingDeliveryStops.length}
+          deliveredCount={deliveredCount}
           onRoutesGenerated={handleRoutesGenerated}
           onOpenPreview={handleOpenPreview}
           onStartJourney={handleStartJourney}
@@ -527,11 +649,17 @@ export default function App() {
         showRoutePreview={showRoutePreview}
         routes={routes}
         currentStopIndex={currentStopIndex}
-        deliveryStops={deliveryStops}
+        deliveryStops={allRouteDeliveryStops}
+        remainingStops={remainingDeliveryStops}
+        sessionStops={sessionStops}
+        deliveredCount={deliveredCount}
+        remainingDistanceM={remainingMetrics.distanceM}
+        remainingDurationMins={remainingMetrics.durationMins}
         currentTargetStop={currentTargetStop}
         distanceToNextStop={distanceToNextStop}
         onStartJourney={handleStartJourney}
         onExitNavigation={handleExitNavigation}
+        onFinishRoute={handleFinishRoute}
         onClosePreview={handleClosePreview}
         onMarkDelivered={handleMarkDelivered}
       />

@@ -18,7 +18,16 @@ function formatRouteError(err, fallback) {
   return fallback;
 }
 
-function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }) {
+function RoutePanel({
+  routes,
+  remainingDistanceM,
+  remainingDurationMins,
+  remainingStopCount,
+  deliveredCount = 0,
+  onRoutesGenerated,
+  onStartJourney,
+  onOpenPreview,
+}) {
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
@@ -65,12 +74,20 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
     }
   };
 
-  const hasRoutes = Boolean(routes && (!Array.isArray(routes.routes) || routes.routes.length > 0));
+  const primaryStops = routes?.routes?.[0]?.stops;
+  const fallbackStopCount = primaryStops
+    ? primaryStops.filter((s) => s.node !== 'DEPOT').length
+    : 0;
+  const effectiveStopCount = remainingStopCount ?? fallbackStopCount;
+  const hasRoutes = Boolean(
+    routes && (!Array.isArray(routes.routes) || routes.routes.length > 0) && effectiveStopCount > 0
+  );
 
+  const displayDistanceM = remainingDistanceM ?? routes?.total_distance_m ?? 0;
   const routeDuration = routes?.routes?.[0]?.duration_minutes;
-  const estimatedMins = routeDuration
-    ? Math.round(routeDuration)
-    : Math.round(((routes?.total_distance_m || 0) / 1000) * 2.2);
+  const estimatedMins =
+    remainingDurationMins ??
+    (routeDuration ? Math.round(routeDuration) : Math.round((displayDistanceM / 1000) * 2.2));
 
   return (
     <div className="sticky bottom-0 bg-zinc-50/95 backdrop-blur-md border-t border-zinc-200/80 rounded-b-3xl p-4 shadow-sm z-10">
@@ -99,8 +116,12 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
         <div className="rounded-3xl p-4 sm:p-5 bg-white/85 glass-card border border-green-200/80 text-zinc-800 shadow-xl shadow-green-900/10 flex flex-col gap-3">
           <div>
             <div className="flex items-center justify-between font-semibold text-zinc-900 text-xs">
-              <span>Dağıtım Rotası Hazır</span>
-              <span className="text-green-700 font-bold">{(routes.total_distance_m / 1000).toFixed(1)} km</span>
+              <span>
+                {deliveredCount > 0
+                  ? `Kalan Dağıtım Rotası (${effectiveStopCount} durak)`
+                  : 'Dağıtım Rotası Hazır'}
+              </span>
+              <span className="text-green-700 font-bold">{(displayDistanceM / 1000).toFixed(1)} km</span>
             </div>
 
             <div className="mt-1 flex items-center justify-between text-xs text-zinc-600 font-medium">

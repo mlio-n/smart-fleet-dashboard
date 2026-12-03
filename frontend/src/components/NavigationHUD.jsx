@@ -6,28 +6,45 @@ function NavigationHUD({
   routes,
   currentStopIndex,
   deliveryStops = [],
+  remainingStops,
+  sessionStops,
+  deliveredCount = 0,
+  remainingDistanceM,
+  remainingDurationMins,
   currentTargetStop,
   distanceToNextStop,
   onStartJourney,
   onExitNavigation,
+  onFinishRoute,
   onClosePreview,
   onMarkDelivered,
 }) {
   if (!isNavigating && !showRoutePreview) return null;
 
+  const stopsToPreview = remainingStops ?? deliveryStops;
+  const activeSessionStops = sessionStops ?? stopsToPreview;
+  const finishHandler = onFinishRoute || onExitNavigation;
+
   const primaryRoute = routes?.routes?.[0];
-  const totalDistanceKm = ((routes?.total_distance_m || 0) / 1000).toFixed(1);
-  const estimatedMins = primaryRoute?.duration_minutes
-    ? Math.round(primaryRoute.duration_minutes)
-    : Math.round(((routes?.total_distance_m || 0) / 1000) * 2.2);
-  const totalWeightKg = deliveryStops.reduce((sum, s) => sum + (Number(s.weight_kg) || 0), 0);
-  const formattedWeight = Number.isInteger(totalWeightKg)
-    ? String(totalWeightKg)
-    : totalWeightKg.toFixed(1);
+  const displayDistanceM = remainingDistanceM ?? routes?.total_distance_m ?? 0;
+  const displayDistanceKm = (displayDistanceM / 1000).toFixed(1);
+  const displayDurationMins =
+    remainingDurationMins ??
+    (primaryRoute?.duration_minutes
+      ? Math.round(primaryRoute.duration_minutes)
+      : Math.round((displayDistanceM / 1000) * 2.2));
+  const remainingWeightKg = stopsToPreview.reduce((sum, s) => sum + (Number(s.weight_kg) || 0), 0);
+  const formattedWeight = Number.isInteger(remainingWeightKg)
+    ? String(remainingWeightKg)
+    : remainingWeightKg.toFixed(1);
   const history = Array.isArray(routes?.history) ? routes.history : [];
   const firstGen = history[0];
   const lastGen = history[history.length - 1];
   const unassignedCount = routes?.unassigned_orders?.length || 0;
+
+  const isRouteCompleted =
+    (showRoutePreview && !isNavigating && stopsToPreview.length === 0) ||
+    (isNavigating && currentStopIndex >= activeSessionStops.length);
 
   return (
     <div className="fixed top-4 sm:top-8 left-1/2 -translate-x-1/2 z-[2000] glass-panel rounded-3xl p-4 sm:p-6 w-[calc(100vw-1.5rem)] sm:w-11/12 max-w-xl max-h-[88vh] overflow-y-auto shadow-xl shadow-green-900/10 animate-hud-in pointer-events-auto">
@@ -35,20 +52,43 @@ function NavigationHUD({
       <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
 
       {/* Total Route Mini Banner (only during active navigation) */}
-      {isNavigating && routes?.total_distance_m && (
+      {isNavigating && (displayDistanceM > 0 || routes?.total_distance_m) && (
         <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-700 glass-card rounded-xl px-4 py-2.5 mb-4 border border-white/60">
           <span className="flex items-center gap-2 text-green-800 font-semibold">
             <span className="w-2 h-2 rounded-full bg-green-600 inline-block animate-pulse"></span>
             Optimum Dağıtım Rotası
           </span>
           <span className="font-semibold text-zinc-800">
-            {totalDistanceKm} km · ~{estimatedMins} dk · {deliveryStops.length} Durak
+            {displayDistanceKm} km · ~{displayDurationMins} dk ·{' '}
+            {deliveredCount > 0 ? `${stopsToPreview.length} Kalan Durak` : `${activeSessionStops.length} Durak`}
           </span>
         </div>
       )}
 
-      {/* ── Mode 1: Optimum Dağıtım Rotası Özeti ("Yolculuğa Başla") ── */}
-      {showRoutePreview && !isNavigating ? (
+      {/* ── Mode 2: Route Completed Screen ── */}
+      {isRouteCompleted ? (
+        <div className="relative text-center py-4">
+          <div className="w-14 h-14 rounded-full bg-green-50 text-green-700 flex items-center justify-center mx-auto mb-3.5 border border-green-200/80">
+            <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h3 className="text-xl font-semibold text-zinc-900 mb-1.5">
+            Rota Tamamlandı!
+          </h3>
+          <p className="text-xs text-zinc-600 mb-5 leading-relaxed font-normal">
+            Tüm paketler teslim edildi. Depoya dönüş rotasını tamamlayabilir veya ana panele dönebilirsiniz.
+          </p>
+          <button
+            type="button"
+            onClick={finishHandler}
+            className="w-full rounded-2xl bg-zinc-900 hover:bg-black text-green-400 font-medium py-3 text-sm shadow-sm transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer"
+          >
+            Normal Görünüme Dön
+          </button>
+        </div>
+      ) : showRoutePreview && !isNavigating ? (
+        /* ── Mode 1: Optimum Dağıtım Rotası Özeti ("Yolculuğa Başla" / "Yolculuğa Devam Et") ── */
         <div className="relative">
           {/* Top Title & Close Header */}
           <div className="flex items-center justify-between border-b border-zinc-200/60 pb-3.5 mb-4 gap-2">
@@ -60,9 +100,6 @@ function NavigationHUD({
               <h3 className="text-base sm:text-lg font-semibold text-zinc-900 tracking-tight truncate">
                 Optimum Dağıtım Rotası
               </h3>
-              <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium shrink-0">
-                Rota Özeti
-              </span>
             </div>
 
             <button
@@ -79,19 +116,19 @@ function NavigationHUD({
             <div>
               <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Toplam Mesafe</span>
               <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
-                {totalDistanceKm} km
+                {displayDistanceKm} km
               </strong>
             </div>
             <div>
               <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Tahmini Süre</span>
               <strong className="text-green-700 font-semibold text-sm sm:text-base">
-                ~{estimatedMins} dk
+                ~{displayDurationMins} dk
               </strong>
             </div>
             <div>
               <span className="text-zinc-500 text-[10.5px] block font-medium uppercase tracking-wider">Teslimat</span>
               <strong className="text-zinc-900 font-semibold text-sm sm:text-base">
-                {deliveryStops.length} Durak
+                {stopsToPreview.length} Durak
               </strong>
             </div>
             <div>
@@ -114,14 +151,11 @@ function NavigationHUD({
             )}
           </div>
 
-          {/* Planned Delivery Stop Sequence */}
+          {/* Delivery Stop Sequence */}
           <div className="mb-4">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+            <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">
-                Planlanan Teslimat Sırası
-              </span>
-              <span className="text-[11px] text-zinc-500">
-                Merkez Depo başlangıç ve dönüşlü tam tur
+                Teslimat Sırası
               </span>
             </div>
 
@@ -129,7 +163,9 @@ function NavigationHUD({
               {deliveryStops.map((stop, idx) => (
                 <div
                   key={stop.order_id ?? `${stop.node}-${idx}`}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs ${
+                    stop.isDelivered ? 'opacity-75' : ''
+                  }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-5 h-5 rounded-full bg-green-100 text-green-800 border border-green-200/80 font-semibold text-[11px] flex items-center justify-center shrink-0">
@@ -140,9 +176,15 @@ function NavigationHUD({
                       <p className="text-[11px] text-zinc-600 truncate">{stop.raw_address}</p>
                     </div>
                   </div>
-                  <span className="font-semibold text-zinc-700 shrink-0 tabular-nums">
-                    {stop.weight_kg ?? 1} kg
-                  </span>
+                  {stop.isDelivered ? (
+                    <span className="bg-green-100 text-green-800 border border-green-200/80 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0">
+                      Teslim Edildi
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-zinc-700 shrink-0 tabular-nums">
+                      {stop.weight_kg ?? 1} kg
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
@@ -154,35 +196,13 @@ function NavigationHUD({
             </div>
           )}
 
-          {/* Yolculuğa Başla Button */}
+          {/* Yolculuğa Başla / Devam Et Button */}
           <button
             type="button"
             onClick={() => onStartJourney(routes)}
             className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-2"
           >
-            <span>Yolculuğa Başla</span>
-          </button>
-        </div>
-      ) : currentStopIndex >= deliveryStops.length ? (
-        /* ── Mode 2: Route Completed Screen ── */
-        <div className="relative text-center py-4">
-          <div className="w-14 h-14 rounded-full bg-green-50 text-green-700 flex items-center justify-center mx-auto mb-3.5 border border-green-200/80">
-            <svg className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <h3 className="text-xl font-semibold text-zinc-900 mb-1.5">
-            Rota Tamamlandı!
-          </h3>
-          <p className="text-xs text-zinc-600 mb-5 leading-relaxed font-normal">
-            Tüm paketler teslim edildi. Depoya dönüş rotasını tamamlayabilir veya ana panele dönebilirsiniz.
-          </p>
-          <button
-            type="button"
-            onClick={onExitNavigation}
-            className="w-full rounded-2xl bg-zinc-900 hover:bg-black text-green-400 font-medium py-3 text-sm shadow-sm transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer"
-          >
-            Normal Görünüme Dön
+            <span>{deliveredCount > 0 ? 'Yolculuğa Devam Et' : 'Yolculuğa Başla'}</span>
           </button>
         </div>
       ) : (
@@ -196,7 +216,7 @@ function NavigationHUD({
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
               </span>
               <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-3 py-1 text-xs font-medium">
-                Durak {currentStopIndex + 1} / {deliveryStops.length}
+                Durak {currentStopIndex + 1} / {activeSessionStops.length}
               </span>
             </div>
 
