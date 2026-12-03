@@ -110,6 +110,15 @@ def extract_street_fallback(raw: str) -> str | None:
     return f"{street}, {city}"
 
 
+def _flag_anomaly(order: Order, place_rank: int | None = None) -> None:
+    """Clear coordinates and mark an order as ANOMALY."""
+    order.latitude = None
+    order.longitude = None
+    order.place_rank = place_rank
+    order.status = OrderStatus.ANOMALY
+    order.was_anomalous = True
+
+
 def _nominatim_search(session: requests.Session, query: str) -> list:
     """Run a single Nominatim search; raises on HTTP / network / JSON errors."""
     response = session.get(
@@ -147,11 +156,7 @@ def _geocode_order(session: requests.Session, order: Order) -> None:
     # 3. Business rule evaluation
     if not results:
         logger.warning("Order id=%s flagged ANOMALY – Nominatim returned no results.", order_id)
-        order.latitude = None
-        order.longitude = None
-        order.place_rank = None
-        order.status = OrderStatus.ANOMALY
-        order.was_anomalous = True
+        _flag_anomaly(order)
         return
 
     best_match = results[0]
@@ -161,21 +166,13 @@ def _geocode_order(session: requests.Session, order: Order) -> None:
 
     if place_rank < MIN_PLACE_RANK:
         logger.warning("Order id=%s flagged ANOMALY – place_rank=%s < %s.", order_id, place_rank, MIN_PLACE_RANK)
-        order.latitude = None
-        order.longitude = None
-        order.place_rank = place_rank
-        order.status = OrderStatus.ANOMALY
-        order.was_anomalous = True
+        _flag_anomaly(order, place_rank)
     elif not is_within_denizli_bounds(lat, lon):
         logger.warning(
             "Order id=%s flagged ANOMALY – coordinates (%.6f, %.6f) outside Denizli district boundaries.",
             order_id, lat, lon,
         )
-        order.latitude = None
-        order.longitude = None
-        order.place_rank = place_rank
-        order.status = OrderStatus.ANOMALY
-        order.was_anomalous = True
+        _flag_anomaly(order, place_rank)
     else:
         logger.info("Order id=%s geocoded successfully (lat=%.6f, lon=%.6f, place_rank=%s).", order_id, lat, lon, place_rank)
         order.latitude = lat
@@ -203,7 +200,8 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
     session.mount("http://", adapter)
 
     try:
-        for order_id in order_ids:
+        last_idx = len(order_ids) - 1
+        for idx, order_id in enumerate(order_ids):
             try:
                 order: Order | None = db.get(Order, order_id)
                 if order is None:
@@ -215,18 +213,15 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
                     _geocode_order(session, order)
                 except Exception as exc:  # noqa: BLE001 – isolate failures per order
                     logger.exception("Unexpected geocoding error for order id=%s; flagging ANOMALY: %s", order_id, exc)
-                    order.latitude = None
-                    order.longitude = None
-                    order.place_rank = None
-                    order.status = OrderStatus.ANOMALY
-                    order.was_anomalous = True
+                    _flag_anomaly(order)
 
                 db.commit()
             except Exception as db_exc:  # noqa: BLE001 – keep processing remaining orders
                 logger.error("Failed to persist geocoding result for order id=%s: %s", order_id, db_exc)
                 db.rollback()
             finally:
-                time.sleep(RATE_LIMIT_SLEEP)
+                if idx < last_idx:
+                    time.sleep(RATE_LIMIT_SLEEP)
     finally:
         session.close()
         db.close()

@@ -20,6 +20,17 @@ logger = logging.getLogger("smart_fleet.orders")
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
+def _reset_for_geocoding(order: Order) -> None:
+    """Reset coordinates and support audit fields before re-geocoding."""
+    order.status = OrderStatus.PENDING
+    order.latitude = None
+    order.longitude = None
+    order.place_rank = None
+    order.resolved_by = None
+    order.resolved_at = None
+    order.support_note = None
+
+
 @router.post(
     "/batch",
     status_code=status.HTTP_202_ACCEPTED,
@@ -224,13 +235,7 @@ def update_order(
         order.weight = payload.weight
     if address_changed:
         order.raw_address = payload.raw_address
-        order.status = OrderStatus.PENDING
-        order.latitude = None
-        order.longitude = None
-        order.place_rank = None
-        order.resolved_by = None
-        order.resolved_at = None
-        order.support_note = None
+        _reset_for_geocoding(order)
     elif payload.status is not None:
         order.status = payload.status
 
@@ -268,13 +273,7 @@ def regeocode_order(
             detail="Delivered orders cannot be re-geocoded.",
         )
 
-    order.status = OrderStatus.PENDING
-    order.latitude = None
-    order.longitude = None
-    order.place_rank = None
-    order.resolved_by = None
-    order.resolved_at = None
-    order.support_note = None
+    _reset_for_geocoding(order)
     db.commit()
     db.refresh(order)
 
