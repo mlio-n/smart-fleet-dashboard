@@ -18,6 +18,29 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
+  const [statusFilter, setStatusFilter] = useState(null);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [resolveTarget, setResolveTarget] = useState(null);
+  const [isNewOrderOpen, setIsNewOrderOpen] = useState(false);
+  const [routes, setRoutes] = useState(null);
+  const [mobileView, setMobileView] = useState('queue');
+
+  // Navigation Mode State
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [showRoutePreview, setShowRoutePreview] = useState(false);
+  const [currentStopIndex, setCurrentStopIndex] = useState(0);
+
+  // Resizable Dispatch Rail Width
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const target = Math.round(window.innerWidth * 0.28);
+      return Math.min(Math.max(target, MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH);
+    }
+    return DEFAULT_SIDEBAR_WIDTH;
+  });
+  const [isResizing, setIsResizing] = useState(false);
+  const animationFrameRef = useRef(null);
+
   const showToast = useCallback((text, type = 'error') => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ text, type });
@@ -31,32 +54,6 @@ export default function App() {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
-
-  const [statusFilter, setStatusFilter] = useState(null);
-  const [selectedOrder, setSelectedOrder] = useState(null);
-  const [resolveTarget, setResolveTarget] = useState(null);
-  const [isNewOrderOpen, setIsNewOrderOpen] = useState(false);
-  const [routes, setRoutes] = useState(null);
-
-  // ─── Navigation Mode State ─────────────────────────────────────────
-  const [isNavigating, setIsNavigating] = useState(false);
-  const [showRoutePreview, setShowRoutePreview] = useState(false);
-  const [currentStopIndex, setCurrentStopIndex] = useState(0);
-
-  // ─── Resizable Sidebar State (Default 25%) ─────────────────────────
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return Math.round(window.innerWidth * 0.25);
-    }
-    return DEFAULT_SIDEBAR_WIDTH;
-  });
-  const [isResizing, setIsResizing] = useState(false);
-  const animationFrameRef = useRef(null);
-
-  // Proportional scaling factor relative to default width
-  const scale = useMemo(() => {
-    return Math.max(0.75, Math.min(2.2, sidebarWidth / DEFAULT_SIDEBAR_WIDTH));
-  }, [sidebarWidth]);
 
   const startResizing = useCallback((e) => {
     e.preventDefault();
@@ -77,8 +74,7 @@ export default function App() {
           cancelAnimationFrame(animationFrameRef.current);
         }
         animationFrameRef.current = requestAnimationFrame(() => {
-          // Precise cursor tracking: subtract sidebar left offset (16px)
-          const newWidth = Math.min(Math.max(e.clientX - 16, MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH);
+          const newWidth = Math.min(Math.max(e.clientX, MIN_SIDEBAR_WIDTH), MAX_SIDEBAR_WIDTH);
           setSidebarWidth(newWidth);
         });
       }
@@ -96,7 +92,6 @@ export default function App() {
     };
   }, [isResizing, resize, stopResizing]);
 
-  // ─── Data fetching ───────────────────────────────────────────────
   const refresh = useCallback(async () => {
     try {
       const [ordersData, statsData] = await Promise.all([
@@ -124,13 +119,11 @@ export default function App() {
     refresh();
   }, [refresh]);
 
-  // Auto-refresh interval
   useEffect(() => {
     const id = setInterval(refresh, REFRESH_MS);
     return () => clearInterval(id);
   }, [refresh]);
 
-  // Handle delete order
   const handleDeleteOrder = useCallback(async (orderId) => {
     try {
       await deleteOrder(orderId);
@@ -141,7 +134,6 @@ export default function App() {
     }
   }, [refresh, showToast]);
 
-  // Handle clear all orders (deletes all orders & clears stored route plan)
   const handleClearAllOrders = useCallback(async () => {
     try {
       await clearAllOrders();
@@ -159,7 +151,6 @@ export default function App() {
     }
   }, [refresh, showToast]);
 
-  // Handle re-geocode order
   const handleRegeocode = useCallback(async (orderId) => {
     try {
       await regeocodeOrder(orderId);
@@ -169,28 +160,22 @@ export default function App() {
     }
   }, [refresh, showToast]);
 
-  // ─── Navigation Stops & Distance ─────────────────────────────────
   const activeRoute = routes?.routes?.[0];
   const allStops = useMemo(() => activeRoute?.stops || [], [activeRoute]);
 
-  // Filter only customer delivery stops (ignoring starting depot)
   const deliveryStops = useMemo(() => {
     return allStops.filter((s) => s.node !== 'DEPOT');
   }, [allStops]);
 
-  // Current target customer stop
   const currentTargetStop = deliveryStops[currentStopIndex] || null;
 
-  // Previous stop location for distance calculation
   const prevStop = useMemo(() => {
     if (currentStopIndex === 0) {
-      // First stop: origin is depot (courier starting point)
       return allStops[0] || { lat: DEPOT_COORDS[0], lon: DEPOT_COORDS[1] };
     }
     return deliveryStops[currentStopIndex - 1] || allStops[0];
   }, [currentStopIndex, deliveryStops, allStops]);
 
-  // Distance from previous stop to current stop
   const distanceToNextStop = useMemo(() => {
     if (!currentTargetStop || !prevStop) return 0;
     return calculateDistanceKm(
@@ -201,16 +186,14 @@ export default function App() {
     );
   }, [prevStop, currentTargetStop]);
 
-  // Start Navigation Journey (Zooms directly to courier's center location)
   const handleStartJourney = useCallback((routeData) => {
     if (routeData) setRoutes(routeData);
     setShowRoutePreview(false);
     setIsNavigating(true);
     setCurrentStopIndex(0);
-    setSelectedOrder(null); // Lets MapView zoom directly to courier center
+    setSelectedOrder(null);
   }, []);
 
-  // Exit Navigation Mode
   const handleExitNavigation = useCallback(() => {
     setIsNavigating(false);
     setShowRoutePreview(false);
@@ -232,7 +215,6 @@ export default function App() {
     refresh();
   }, [refresh]);
 
-  // Mark Delivered & Advance to Next Stop
   const handleMarkDelivered = async () => {
     if (!currentTargetStop) return;
 
@@ -251,277 +233,161 @@ export default function App() {
     refresh();
   };
 
-  // Dynamic layout values based on scale
-  const headerTitleSize = Math.round(14 * scale);
-  const headerSubtitleSize = Math.round(11.5 * scale);
-  const newOrderBtnSize = Math.round(12 * scale);
-  const paddingScaled = Math.round(12 * scale);
+  const handleSelectOrder = useCallback((order) => {
+    setSelectedOrder(order);
+    if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+      setMobileView('map');
+    }
+  }, []);
 
-  // ─── Render ──────────────────────────────────────────────────────
+  const hudActive = isNavigating || showRoutePreview;
+
   return (
-    <div
-      className={`relative h-screen w-screen overflow-hidden bg-zinc-900 ${
-        isResizing ? 'select-none cursor-col-resize' : ''
-      }`}
-    >
-      {/* ── Background Live Map (Full Viewport Underlay) ──────── */}
-      <div className="absolute inset-0 w-full h-full z-0">
-        <MapView
-          orders={orders}
-          selectedOrder={selectedOrder}
-          routes={routes}
-          isNavigating={isNavigating}
-          showRoutePreview={showRoutePreview}
-          currentStopIndex={currentStopIndex}
-          deliveryStops={deliveryStops}
-        />
-      </div>
-
-      {/* ── Top-Right Floating Glass Island (Metrics & Filters) ── */}
-      <div
-        className={`absolute top-3 left-3 right-3 md:left-auto md:top-3.5 md:right-4 z-30 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
-          isNavigating || showRoutePreview
-            ? '-translate-y-32 opacity-0 pointer-events-none'
-            : 'translate-y-0 opacity-100'
-        }`}
-      >
-        <StatsBar stats={stats} activeFilter={statusFilter} onFilter={handleFilterChange} />
-      </div>
-
-      {/* ── Resizable Glassmorphic Sidebar Floating Over Map ─── */}
-      <aside
-        style={{
-          width: `${sidebarWidth}px`,
-          top: '14px',
-          bottom: '14px',
-          left: '16px',
-        }}
-        className={`absolute z-20 flex flex-col glass-panel rounded-3xl overflow-hidden shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18)] pointer-events-auto max-md:!w-[calc(100vw-1.5rem)] max-md:!left-3 max-md:!top-auto max-md:!bottom-3 max-md:max-h-[54vh] ${
-          isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
-        } ${
-          isNavigating || showRoutePreview ? '-translate-x-[120%] opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
-        }`}
-      >
-        {/* Header: Clean Brand & Order Stream with Glassmorphism */}
-        <div
-          style={{ padding: `${paddingScaled}px` }}
-          className="glass-panel-subtle !border-t-0 !border-x-0 !border-b border-white/50 relative"
-        >
-          {/* Specular top highlight */}
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent pointer-events-none" />
-
-          {/* Brand Logo & Name */}
-          <div className="flex items-center gap-3">
-            {/* Precision GIS Fleet Emblem */}
-            <div className="relative flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-b from-zinc-900 via-zinc-950 to-black shadow-md border border-white/10 shrink-0 overflow-hidden">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.22),transparent_70%)] pointer-events-none" />
-              <svg
-                className="w-5 h-5 relative z-10"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="emblemGreenGrad" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#4ade80" />
-                    <stop offset="100%" stopColor="#16a34a" />
-                  </linearGradient>
-                </defs>
-                {/* Orbit Waypoint Track */}
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="8.5"
-                  stroke="url(#emblemGreenGrad)"
-                  strokeWidth="1.6"
-                  strokeDasharray="3.5 2.5"
-                  strokeOpacity="0.6"
-                />
-                {/* Navigation Fleet Vector */}
-                <path
-                  d="M12 4.5L17.5 17.5L12 14.5L6.5 17.5L12 4.5Z"
-                  fill="url(#emblemGreenGrad)"
-                />
-                {/* Core Coordinate Node */}
-                <circle cx="12" cy="11.5" r="1.5" fill="#ffffff" />
-              </svg>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-[16px] font-bold text-zinc-900 tracking-tight leading-none">
-                  Smart<span className="font-extrabold text-green-700">Fleet</span>
-                </h1>
-                <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold tracking-wider uppercase bg-green-500/10 text-green-800 border border-green-600/20">
-                  GIS
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-600 font-medium tracking-tight mt-1 truncate">
-                Lojistik Operasyon & Rota Yönetimi
-              </p>
-            </div>
+    <div className={`sf-shell ${isResizing ? 'sf-shell--resizing' : ''}`}>
+      {/* Top Command Bar */}
+      <header className="sf-topbar">
+        <div className="sf-brand">
+          <div className="sf-emblem" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3.5 2.5" strokeOpacity="0.65" />
+              <path d="M12 4.5L17.5 17.5L12 14.5L6.5 17.5L12 4.5Z" fill="currentColor" />
+            </svg>
           </div>
-
-          {/* Subheader: Order Stream & Actions */}
-          <div className="mt-4 pt-3.5 border-t border-zinc-200/60 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h2
-                className="font-semibold text-zinc-800"
-                style={{ fontSize: `${headerTitleSize}px` }}
-              >
-                Sipariş Akışı
-              </h2>
-              <p
-                className="text-zinc-600 font-medium truncate"
-                style={{ fontSize: `${headerSubtitleSize}px`, marginTop: `${Math.round(1 * scale)}px` }}
-              >
-                {loading ? 'Yükleniyor...' : `${orders.length} sipariş gösteriliyor`}
-                {statusFilter && <span className="font-semibold text-green-700"> · {statusFilter}</span>}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsNewOrderOpen(true)}
-                style={{
-                  fontSize: `${newOrderBtnSize}px`,
-                  padding: `${Math.round(5 * scale)}px ${Math.round(10 * scale)}px`,
-                  borderRadius: `${Math.round(8 * scale)}px`,
-                }}
-                className="flex items-center gap-1 bg-green-700 hover:bg-green-800 text-white font-medium shadow-sm transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer"
-              >
-                <span>+</span> Yeni Sipariş
-              </button>
-
-              <button
-                type="button"
-                onClick={handleClearAllOrders}
-                disabled={orders.length === 0 && !(stats.total > 0)}
-                title="Tüm siparişleri ve mevcut rotayı sil"
-                style={{
-                  fontSize: `${newOrderBtnSize}px`,
-                  padding: `${Math.round(5 * scale)}px ${Math.round(8 * scale)}px`,
-                  borderRadius: `${Math.round(8 * scale)}px`,
-                }}
-                className="flex items-center gap-1 bg-white/85 hover:bg-rose-50 border border-zinc-200/80 text-zinc-700 hover:text-rose-700 font-medium transition cursor-pointer shadow-sm active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-                Temizle
-              </button>
-            </div>
+          <div className="sf-brand-copy">
+            <h1 className="sf-brand-title">Smart Fleet</h1>
+            <span className="sf-brand-sub">Denizli 37.7765° N, 29.0864° E</span>
           </div>
         </div>
 
-        {/* Order list: Spacious padding & dynamically scaled gap */}
-        <div
-          style={{
-            padding: `${paddingScaled}px`,
-            gap: `${Math.round(11 * scale)}px`,
-          }}
-          className="flex-1 overflow-y-auto flex flex-col"
-        >
-          {error && (
-            <div role="alert" className="text-xs p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 shadow-sm font-medium">
-              {error}
-            </div>
-          )}
-
-          {loading && orders.length === 0 && (
-            <div className="p-6 rounded-2xl border border-zinc-200/70 bg-white/80 text-center my-4 shadow-sm flex flex-col items-center gap-2">
-              <span className="w-5 h-5 rounded-full border-2 border-green-700 border-t-transparent animate-spin" aria-hidden="true" />
-              <p className="font-medium text-zinc-700 text-xs">
-                Siparişler yükleniyor...
-              </p>
-            </div>
-          )}
-
-          {!loading && !error && orders.length === 0 && (
-            <div className="p-6 rounded-2xl border border-zinc-200/70 bg-white/85 text-center my-4 shadow-sm">
-              <div className="w-10 h-10 rounded-full bg-green-50 border border-green-200/70 text-green-700 flex items-center justify-center mx-auto mb-2.5">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                </svg>
-              </div>
-              <p className="font-semibold text-zinc-800 text-sm">
-                Sipariş bulunamadı.
-              </p>
-              <p className="text-zinc-600 text-xs mt-1">
-                Yeni bir sipariş ekleyebilir veya filtreyi temizleyebilirsiniz.
-              </p>
-            </div>
-          )}
-
-          {orders.map((order) => (
-            <OrderCard
-              key={order.id}
-              order={order}
-              isSelected={selectedOrder?.id === order.id}
-              onSelect={setSelectedOrder}
-              onResolve={setResolveTarget}
-              onRetry={handleRegeocode}
-              onDelete={handleDeleteOrder}
-              scale={scale}
-            />
-          ))}
+        <div className="sf-topbar-stats">
+          <StatsBar stats={stats} activeFilter={statusFilter} onFilter={handleFilterChange} />
         </div>
 
-        {/* Route generation panel with Start Journey trigger */}
-        <RoutePanel
-          routes={routes}
-          onRoutesGenerated={handleRoutesGenerated}
-          onOpenPreview={handleOpenPreview}
-          onStartJourney={handleStartJourney}
-        />
-      </aside>
+        <div className="sf-topbar-actions">
+          <button
+            type="button"
+            onClick={() => setMobileView((v) => (v === 'queue' ? 'map' : 'queue'))}
+            className="sf-btn sf-btn--sm sf-mobile-toggle"
+          >
+            {mobileView === 'queue' ? 'Harita' : 'Liste'}
+          </button>
 
-      {/* ── Resizer Drag Bar (Clean Inset Pill - Desktop Only) ─────── */}
+          <button
+            type="button"
+            onClick={() => setIsNewOrderOpen(true)}
+            className="sf-btn sf-btn--sm sf-btn--primary"
+          >
+            + Yeni sipariş
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClearAllOrders}
+            disabled={orders.length === 0 && !(stats.total > 0)}
+            title="Tüm siparişleri ve mevcut rotayı sil"
+            className="sf-btn sf-btn--sm sf-btn--danger"
+          >
+            Temizle
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split Mission Control Workspace */}
       <div
-        onMouseDown={isNavigating || showRoutePreview ? undefined : startResizing}
-        style={{
-          left: `${sidebarWidth + 16}px`,
-          top: '46px',
-          bottom: '46px',
-        }}
-        className={`group hidden md:flex absolute w-6 -ml-3 cursor-col-resize z-[25] items-center justify-center ${
-          isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
-        } ${isNavigating || showRoutePreview ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
-        title="Genişliği ayarlamak için sürükleyin"
+        style={{ '--rail-w': `${sidebarWidth}px` }}
+        className={`sf-workspace ${hudActive ? 'sf-workspace--hud' : ''}`}
       >
-        {/* Straight Edge Guide (Safely stops before rounded corners) */}
-        <div
-          className={`w-[2.5px] h-full rounded-full transition-all duration-200 ${
-            isResizing
-              ? 'bg-green-600/80 shadow-[0_0_8px_rgba(22,163,74,0.4)]'
-              : 'bg-black/5 group-hover:bg-green-600/40'
-          }`}
-        />
-
-        {/* Substantial Tactile Grip Capsule */}
-        <div
-          className={`absolute top-1/2 -translate-y-1/2 rounded-full backdrop-blur-md shadow-md transition-all duration-200 flex items-center justify-center gap-0.5 cursor-col-resize ${
-            isResizing
-              ? 'h-24 w-3 bg-green-700 shadow-[0_0_20px_rgba(22,163,74,0.6)]'
-              : 'h-16 w-2 bg-white/95 border border-zinc-300/90 group-hover:h-20 group-hover:w-2.5 group-hover:bg-green-600 group-hover:border-transparent group-hover:shadow-[0_0_16px_rgba(22,163,74,0.45)]'
-          }`}
+        <aside
+          aria-label="Sipariş kuyruğu ve rota optimizasyonu"
+          className={`sf-rail ${mobileView === 'map' && !hudActive ? 'is-collapsed-mobile' : ''}`}
         >
-          {/* Dual tactile vertical grip grooves */}
-          <span
-            className={`w-[1.5px] h-5 rounded-full transition-colors duration-150 ${
-              isResizing ? 'bg-white' : 'bg-zinc-400 group-hover:bg-white'
-            }`}
+          <div className="sf-rail-header">
+            <h2 className="sf-rail-heading">Sipariş akışı</h2>
+            <span className="sf-rail-count">
+              {loading ? 'Yükleniyor…' : `${orders.length} kayıt${statusFilter ? ` (${statusFilter})` : ''}`}
+            </span>
+          </div>
+
+          <div className="sf-queue">
+            {error && (
+              <div role="alert" className="sf-banner sf-banner--error" style={{ margin: 'var(--space-sm)' }}>
+                {error}
+              </div>
+            )}
+
+            {loading && orders.length === 0 && (
+              <div className="sf-state-box">
+                <span className="sf-spinner" aria-hidden="true" />
+                <p className="sf-state-title">Siparişler yükleniyor</p>
+                <p className="sf-state-copy">Backend API ile bağlantı kuruluyor…</p>
+              </div>
+            )}
+
+            {!loading && !error && orders.length === 0 && (
+              <div className="sf-state-box">
+                <p className="sf-state-title">Sipariş bulunamadı</p>
+                <p className="sf-state-copy">
+                  Yeni bir sipariş ekleyebilir veya üstteki durum filtresini değiştirebilirsiniz.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsNewOrderOpen(true)}
+                  className="sf-btn sf-btn--sm sf-btn--primary"
+                >
+                  + Yeni sipariş ekle
+                </button>
+              </div>
+            )}
+
+            {orders.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                isSelected={selectedOrder?.id === order.id}
+                onSelect={handleSelectOrder}
+                onResolve={setResolveTarget}
+                onRetry={handleRegeocode}
+                onDelete={handleDeleteOrder}
+              />
+            ))}
+          </div>
+
+          <RoutePanel
+            routes={routes}
+            onRoutesGenerated={handleRoutesGenerated}
+            onOpenPreview={handleOpenPreview}
+            onStartJourney={handleStartJourney}
           />
-          <span
-            className={`w-[1.5px] h-5 rounded-full transition-colors duration-150 ${
-              isResizing ? 'bg-white' : 'bg-zinc-400 group-hover:bg-white'
-            }`}
+        </aside>
+
+        {!hudActive && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Panel genişliğini ayarla"
+            onMouseDown={startResizing}
+            className="sf-resizer"
+            title="Genişliği ayarlamak için sürükleyin"
+          >
+            <div className="sf-resizer-line" />
+          </div>
+        )}
+
+        <main className="sf-map-stage">
+          <MapView
+            orders={orders}
+            selectedOrder={selectedOrder}
+            routes={routes}
+            isNavigating={isNavigating}
+            showRoutePreview={showRoutePreview}
+            currentStopIndex={currentStopIndex}
+            deliveryStops={deliveryStops}
+            sidebarWidth={sidebarWidth}
+            mobileView={mobileView}
           />
-        </div>
+        </main>
       </div>
 
-      {/* ── Floating Driver HUD (VisionOS / Dynamic Island Style) ─────────── */}
       <NavigationHUD
         isNavigating={isNavigating}
         showRoutePreview={showRoutePreview}
@@ -536,30 +402,24 @@ export default function App() {
         onMarkDelivered={handleMarkDelivered}
       />
 
-      {/* Floating Toast Notification */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] max-w-[calc(100vw-2rem)] glass-panel rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-3 text-xs font-medium animate-fade-backdrop ${
-            toast.type === 'error'
-              ? 'border-rose-300/80 text-rose-800 bg-rose-50/90'
-              : 'border-green-300/80 text-green-800 bg-green-50/90'
-          }`}
+          className={`sf-toast ${toast.type === 'success' ? 'sf-toast--success' : ''}`}
         >
-          <span className="truncate">{toast.text}</span>
+          <span>{toast.text}</span>
           <button
             type="button"
             onClick={() => setToast(null)}
             aria-label="Bildirimi kapat"
-            className="text-zinc-500 hover:text-zinc-900 px-1.5 py-0.5 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 cursor-pointer shrink-0"
+            className="sf-btn sf-btn--sm"
           >
-            ✕
+            Kapat
           </button>
         </div>
       )}
 
-      {/* New Order Modal */}
       {isNewOrderOpen && (
         <NewOrderModal
           onClose={() => setIsNewOrderOpen(false)}
@@ -568,13 +428,11 @@ export default function App() {
               setIsNewOrderOpen(false);
             }
             refresh();
-            // Automatically poll again once background geocoding completes
             setTimeout(() => refresh(), 1800);
           }}
         />
       )}
 
-      {/* Resolve Anomaly Modal */}
       {resolveTarget && (
         <ResolveModal
           order={resolveTarget}

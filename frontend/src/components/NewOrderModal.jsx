@@ -82,7 +82,7 @@ export default function NewOrderModal({ onClose, onCreated }) {
         raw_address: form.raw_address.trim(),
         weight: parseFloat(form.weight) || 1.0,
       });
-      onCreated(false); // Manual submit closes modal
+      onCreated(false);
     } catch (err) {
       setError(err.response?.data?.detail || 'Sipariş oluşturulamadı.');
     } finally {
@@ -90,7 +90,6 @@ export default function NewOrderModal({ onClose, onCreated }) {
     }
   };
 
-  // Directly create a distinct real order automatically without closing modal
   const handleAutoCreateReal = async () => {
     setLoading(true);
     setError(null);
@@ -104,9 +103,9 @@ export default function NewOrderModal({ onClose, onCreated }) {
       });
       showNotification({
         type: 'success',
-        text: `Gerçek sipariş oluşturuldu: ${item.customer_name} (${item.raw_address})`,
+        text: `Gerçek sipariş eklendi: ${item.customer_name} (${item.raw_address})`,
       });
-      onCreated(true); // Keep modal open!
+      onCreated(true);
     } catch (err) {
       setError(err.response?.data?.detail || 'Sipariş oluşturulamadı.');
     } finally {
@@ -114,7 +113,6 @@ export default function NewOrderModal({ onClose, onCreated }) {
     }
   };
 
-  // Directly create a distinct anomaly order automatically without closing modal
   const handleAutoCreateAnomaly = async () => {
     setLoading(true);
     setError(null);
@@ -128,9 +126,9 @@ export default function NewOrderModal({ onClose, onCreated }) {
       });
       showNotification({
         type: 'warning',
-        text: `Anomali siparişi oluşturuldu: ${item.customer_name} (${item.raw_address})`,
+        text: `Anomali siparişi eklendi: ${item.customer_name} (${item.raw_address})`,
       });
-      onCreated(true); // Keep modal open!
+      onCreated(true);
     } catch (err) {
       setError(err.response?.data?.detail || 'Anomali siparişi oluşturulamadı.');
     } finally {
@@ -145,151 +143,119 @@ export default function NewOrderModal({ onClose, onCreated }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-order-modal-title"
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-zinc-950/20 backdrop-blur-sm animate-fade-backdrop"
+      className="sf-modal-backdrop"
       onClick={onClose}
     >
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 animate-modal-in relative shadow-xl shadow-green-900/10"
+        className="sf-modal sf-ticks"
       >
-        {/* Glass specular top reflection highlight */}
-        <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
-
-        {/* Top Status & Close Header (Exact NavigationHUD Style) */}
-        <div className="flex items-center justify-between border-b border-zinc-200/70 pb-4 mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-2.5 w-2.5 relative shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
-            </span>
-            <h3 id="new-order-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Sipariş Girişi</h3>
-            <span className="bg-green-50 text-green-800 border border-green-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium">
-              Yeni Kayıt
-            </span>
+        <div className="sf-modal-head">
+          <div>
+            <h2 id="new-order-modal-title" className="sf-modal-title">Sipariş girişi</h2>
+            <p className="sf-modal-sub">Otomatik Nominatim koordinat ve Denizli sınır kontrolü</p>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
-          >
-            ✕ Kapat
+          <button type="button" onClick={onClose} className="sf-btn sf-btn--sm">
+            Kapat
           </button>
         </div>
 
-        {/* Mini Info Banner */}
-        <div className="relative flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-zinc-700 glass-card rounded-2xl px-4 py-2.5 mb-4 border border-white/60">
-          <span className="flex items-center gap-1.5 text-green-800 font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-600 inline-block"></span>
-            Akıllı Adres Çözümleme
-          </span>
-          <span className="text-[11px] text-zinc-600 font-normal">
-            Otomatik Koordinat & Anomali Kontrolü
-          </span>
-        </div>
-
-        {/* 2 Quick Automatic Order Creation Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
+        <div className="sf-modal-quick-grid">
           <button
             type="button"
             disabled={loading}
             onClick={handleAutoCreateReal}
-            className="py-2.5 px-3.5 rounded-2xl border border-green-200/70 glass-card hover:!bg-green-50/70 disabled:opacity-50 text-green-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="sf-btn sf-btn--sm"
           >
-            <span className="w-2 h-2 rounded-full bg-green-600"></span>
-            + Hızlı Gerçek Sipariş
+            + Hızlı gerçek sipariş
           </button>
           <button
             type="button"
             disabled={loading}
             onClick={handleAutoCreateAnomaly}
-            className="py-2.5 px-3.5 rounded-2xl border border-rose-200/70 glass-card hover:!bg-rose-50/70 disabled:opacity-50 text-rose-900 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            className="sf-btn sf-btn--sm sf-btn--danger"
           >
-            <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-            + Anomali Sipariş Ekle
+            + Anomali siparişi ekle
           </button>
         </div>
 
-        {/* Fixed-Height Feedback Slot */}
-        <div className="min-h-10 mb-4 flex items-center">
-          {error ? (
-            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border border-rose-200 bg-rose-50/85 text-rose-700 truncate">
-              <span className="truncate">{error}</span>
-            </div>
-          ) : notification ? (
-            <div
-              className={`w-full py-2 flex items-center px-3.5 rounded-xl text-xs font-medium border transition-all duration-200 truncate ${
-                notification.type === 'success'
-                  ? 'bg-green-50/85 border-green-300/80 text-green-800'
-                  : 'bg-amber-50/85 border-amber-300/80 text-amber-800'
-              }`}
-            >
-              <span className="truncate">{notification.text}</span>
-            </div>
-          ) : (
-            <div className="w-full py-2 flex items-center px-3.5 rounded-xl text-[11px] font-normal text-zinc-600 border border-dashed border-zinc-300/80 glass-card">
-              <span>Rastgele örnek veri için yukarıdaki hızlı butonları kullanabilirsiniz.</span>
-            </div>
-          )}
-        </div>
+        {error ? (
+          <div role="alert" className="sf-banner sf-banner--error">
+            {error}
+          </div>
+        ) : notification ? (
+          <div
+            className={`sf-banner ${
+              notification.type === 'success' ? 'sf-banner--success' : 'sf-banner--warn'
+            }`}
+          >
+            {notification.text}
+          </div>
+        ) : (
+          <div className="sf-banner">
+            Hızlı test için örnek sipariş butonlarını kullanabilirsiniz.
+          </div>
+        )}
 
-        {/* Manual Inputs Section (Glass Card Enclosure) */}
-        <div className="glass-card rounded-2xl p-4 sm:p-5 border border-white/60 mb-5 flex flex-col gap-4">
-          <div>
-            <label htmlFor="order-customer-name" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
-              Müşteri Adı Soyadı
+        <div className="sf-modal-body">
+          <div className="sf-field">
+            <label htmlFor="order-customer-name" className="sf-field-label">
+              Müşteri adı soyadı
             </label>
             <input
               id="order-customer-name"
+              name="customer_name"
               type="text"
               required
               value={form.customer_name}
               onChange={set('customer_name')}
               placeholder="Örn: Ahmet Yılmaz"
-              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition"
+              className="sf-input"
             />
           </div>
 
-          <div>
-            <label htmlFor="order-raw-address" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
-              Teslimat Adresi
+          <div className="sf-field">
+            <label htmlFor="order-raw-address" className="sf-field-label">
+              Teslimat adresi
             </label>
             <textarea
               id="order-raw-address"
+              name="raw_address"
               rows={2}
               required
               value={form.raw_address}
               onChange={set('raw_address')}
-              placeholder="Örn: Çamlaraltı Mahallesi, Çamlık Caddesi Pamukkale Denizli"
-              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition resize-none"
+              placeholder="Örn: Çamlaraltı Mahallesi, Çamlık Caddesi, Pamukkale, Denizli"
+              className="sf-input sf-textarea"
             />
           </div>
 
-          <div>
-            <label htmlFor="order-weight" className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider block mb-1.5">
-              Paket Ağırlığı (kg)
+          <div className="sf-field">
+            <label htmlFor="order-weight" className="sf-field-label">
+              Paket ağırlığı (kg)
             </label>
             <input
               id="order-weight"
+              name="weight"
               type="number"
               step="0.1"
               min="0.1"
               required
               value={form.weight}
               onChange={set('weight')}
-              className="w-full rounded-xl bg-zinc-50 border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition"
+              className="sf-input sf-input--mono"
             />
           </div>
         </div>
 
-        {/* Action Button (Exact NavigationHUD Style) */}
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+          className="sf-btn sf-btn--primary sf-btn--full"
         >
-          <span>{loading ? 'Kaydediliyor...' : 'Siparişi Sisteme Ekle'}</span>
+          {loading ? 'Kaydediliyor…' : 'Siparişi sisteme ekle'}
         </button>
       </form>
     </div>

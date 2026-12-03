@@ -2,9 +2,14 @@ import { memo, useEffect, useMemo } from 'react';
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, ZoomControl } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { DEPOT_COORDS, DEFAULT_MAP_ZOOM, STATUS_COLORS, ROUTE_COLORS } from '../constants';
+import {
+  DEPOT_COORDS,
+  DEFAULT_MAP_ZOOM,
+  STATUS_LABELS,
+  STATUS_MARKER_CLASSES,
+  ROUTE_POLY_CLASSES,
+} from '../constants';
 
-// Fix default marker icons for Vite
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -16,89 +21,34 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
-// Custom depot icon (Denizlispor Green & Black)
 const DEPOT_ICON = L.divIcon({
   className: '',
-  html: `<div style="
-    background: #000000;
-    color: #22c55e;
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid #16a34a;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-  "><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg></div>`,
-  iconSize: [38, 38],
-  iconAnchor: [19, 19],
-  popupAnchor: [0, -19],
+  html: '<div class="sf-marker--depot" aria-label="Merkez Depo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 10h6v11H9z"/></svg></div>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  popupAnchor: [0, -17],
 });
 
-// Dynamic Delivery Vehicle Marker with pulsating radar ring
 const VEHICLE_ICON = L.divIcon({
   className: '',
-  html: `<div style="
-    position: relative;
-    width: 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  ">
-    <span style="
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      background: rgba(37, 99, 235, 0.45);
-      animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
-    "></span>
-    <div style="
-      position: relative;
-      background: #0f172a;
-      color: #3b82f6;
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 2.5px solid #ffffff;
-      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.5);
-    ">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="1" y="4" width="15" height="12" rx="2" />
-        <path d="M16 8h4.5l2.5 3v5h-7V8z" />
-        <circle cx="5.5" cy="18.5" r="2.5" />
-        <circle cx="18.5" cy="18.5" r="2.5" />
-      </svg>
-    </div>
-  </div>`,
-  iconSize: [44, 44],
-  iconAnchor: [22, 22],
-  popupAnchor: [0, -22],
+  html: '<div class="sf-marker--vehicle" aria-label="Dağıtım Aracı"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M12 3l7 16-7-3.5L5 19 12 3z"/></svg></div>',
+  iconSize: [34, 34],
+  iconAnchor: [17, 17],
+  popupAnchor: [0, -17],
 });
 
 const iconCache = new Map();
 
-function createColoredIcon(color, isSelected) {
-  const key = `${color}_${isSelected ? 1 : 0}`;
+function createStatusIcon(status, isSelected) {
+  const key = `${status}_${isSelected ? 1 : 0}`;
   let icon = iconCache.get(key);
   if (!icon) {
-    const size = isSelected ? 20 : 15;
-    const borderWidth = isSelected ? 3 : 2;
+    const baseClass = STATUS_MARKER_CLASSES[status] || 'sf-marker';
+    const cls = isSelected ? `${baseClass} sf-marker--selected` : baseClass;
+    const size = isSelected ? 18 : 14;
     icon = L.divIcon({
       className: '',
-      html: `<div style="
-        width: ${size}px; height: ${size}px;
-        background: ${color};
-        border: ${borderWidth}px solid white;
-        border-radius: 50%;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.35);
-        ${isSelected ? 'outline: 3px solid #15803d;' : ''}
-      "></div>`,
+      html: `<div class="${cls}"></div>`,
       iconSize: [size, size],
       iconAnchor: [size / 2, size / 2],
       popupAnchor: [0, -size / 2],
@@ -112,7 +62,7 @@ function FlyToSelected({ selected, isNavigating }) {
   const map = useMap();
   useEffect(() => {
     if (!isNavigating && selected?.latitude != null && selected?.longitude != null) {
-      map.flyTo([selected.latitude, selected.longitude], 15, { duration: 0.8 });
+      map.flyTo([selected.latitude, selected.longitude], 15, { duration: 0.7 });
     }
   }, [selected, isNavigating, map]);
   return null;
@@ -135,48 +85,43 @@ function AutoFitRoute({ routes, isNavigating, showRoutePreview }) {
         }
       });
       if (allPoints.length > 0) {
-        map.fitBounds(allPoints, { padding: [50, 50], maxZoom: 15 });
+        map.fitBounds(allPoints, { padding: [48, 48], maxZoom: 15 });
       }
     }
   }, [routes, isNavigating, showRoutePreview, map]);
   return null;
 }
 
-// Smoothly zooms into center depot when route preview is triggered
 function CenterPreviewZoom({ showRoutePreview }) {
   const map = useMap();
   useEffect(() => {
     if (showRoutePreview) {
-      map.flyTo(DEPOT_COORDS, 15, { duration: 1.1 });
+      map.flyTo(DEPOT_COORDS, 15, { duration: 0.9 });
     }
   }, [showRoutePreview, map]);
   return null;
 }
 
-// Smoothly zooms into courier's current location on navigation start or upon stop delivery
 function CourierNavigationFocus({ isNavigating, courierPosition }) {
   const map = useMap();
   useEffect(() => {
     if (isNavigating && courierPosition) {
-      map.flyTo(courierPosition, 16, { duration: 1.1 });
+      map.flyTo(courierPosition, 16, { duration: 0.9 });
     }
   }, [isNavigating, courierPosition, map]);
   return null;
 }
 
-// Automatically recalculates map dimensions during smooth sidebar slide animations
-function AutoResizeMap({ isNavigating, showRoutePreview }) {
+function AutoResizeMap({ isNavigating, showRoutePreview, sidebarWidth, mobileView }) {
   const map = useMap();
   useEffect(() => {
-    const t1 = setTimeout(() => map.invalidateSize(), 100);
-    const t2 = setTimeout(() => map.invalidateSize(), 300);
-    const t3 = setTimeout(() => map.invalidateSize(), 550);
+    const t1 = setTimeout(() => map.invalidateSize(), 60);
+    const t2 = setTimeout(() => map.invalidateSize(), 260);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
-      clearTimeout(t3);
     };
-  }, [isNavigating, showRoutePreview, map]);
+  }, [isNavigating, showRoutePreview, sidebarWidth, mobileView, map]);
   return null;
 }
 
@@ -188,13 +133,14 @@ function MapView({
   showRoutePreview = false,
   currentStopIndex = 0,
   deliveryStops = [],
+  sidebarWidth,
+  mobileView,
 }) {
   const ordersWithCoords = useMemo(
     () => orders.filter((o) => o.latitude != null && o.longitude != null),
     [orders]
   );
 
-  // Active courier location in Navigation mode (starts at depot, moves to last delivered stop)
   const courierPosition = useMemo(() => {
     if (!isNavigating) return null;
     if (currentStopIndex === 0 || !deliveryStops || deliveryStops.length === 0) {
@@ -207,14 +153,12 @@ function MapView({
     return DEPOT_COORDS;
   }, [isNavigating, currentStopIndex, deliveryStops]);
 
-  // Extract turn-by-turn road legs for the primary vehicle route
   const primaryRoute = routes?.routes?.[0];
   const routeLegs = useMemo(() => {
     if (!primaryRoute) return [];
     if (Array.isArray(primaryRoute.legs_geometry) && primaryRoute.legs_geometry.length > 0) {
       return primaryRoute.legs_geometry;
     }
-    // Fallback: build straight segments between consecutive stops
     const validStops = (primaryRoute.stops || []).filter((s) => s.lat != null && s.lon != null);
     const result = [];
     for (let i = 0; i < validStops.length - 1; i++) {
@@ -226,7 +170,6 @@ function MapView({
     return result;
   }, [primaryRoute]);
 
-  // Fallback whole-route polylines for standard overview mode
   const overviewRouteLines = useMemo(() => {
     return (routes?.routes || []).map((route, idx) => {
       const hasGeometry = Array.isArray(route.geometry) && route.geometry.length > 1;
@@ -238,135 +181,149 @@ function MapView({
 
       return {
         positions,
-        color: ROUTE_COLORS[idx % ROUTE_COLORS.length],
+        className: ROUTE_POLY_CLASSES[idx % ROUTE_POLY_CLASSES.length],
         vehicle: route.vehicle,
       };
     });
   }, [routes]);
 
   return (
-    <MapContainer
-      center={DEPOT_COORDS}
-      zoom={DEFAULT_MAP_ZOOM}
-      zoomControl={false}
-      style={{ height: '100%', width: '100%' }}
-    >
-      <ZoomControl position="bottomright" />
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
+    <>
+      <MapContainer
+        center={DEPOT_COORDS}
+        zoom={DEFAULT_MAP_ZOOM}
+        zoomControl={false}
+        style={{ height: '100%', width: '100%' }}
+      >
+        <ZoomControl position="bottomright" />
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        />
 
-      <FlyToSelected selected={selectedOrder} isNavigating={isNavigating || showRoutePreview} />
-      <AutoFitRoute routes={routes} isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
-      <CenterPreviewZoom showRoutePreview={showRoutePreview} />
-      <CourierNavigationFocus isNavigating={isNavigating} courierPosition={courierPosition} />
-      <AutoResizeMap isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
+        <FlyToSelected selected={selectedOrder} isNavigating={isNavigating || showRoutePreview} />
+        <AutoFitRoute routes={routes} isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
+        <CenterPreviewZoom showRoutePreview={showRoutePreview} />
+        <CourierNavigationFocus isNavigating={isNavigating} courierPosition={courierPosition} />
+        <AutoResizeMap
+          isNavigating={isNavigating}
+          showRoutePreview={showRoutePreview}
+          sidebarWidth={sidebarWidth}
+          mobileView={mobileView}
+        />
 
-      {/* Main Depot / Distribution Centre Marker */}
-      <Marker position={DEPOT_COORDS} icon={DEPOT_ICON}>
-        <Popup>
-          <div className="text-sm p-1">
-            <div className="flex items-center gap-1.5 font-black text-black">
-              Merkez Dağıtım Deposu (Ana Üs)
-            </div>
-            <p className="text-xs text-zinc-600 mt-1">Denizli Lojistik Merkezi</p>
-            <p className="text-[11px] text-zinc-400 mt-1 font-mono">37.7765° N, 29.0864° E</p>
-          </div>
-        </Popup>
-      </Marker>
-
-      {/* Live Courier Vehicle Marker in Navigation Mode */}
-      {isNavigating && courierPosition && (
-        <Marker position={courierPosition} icon={VEHICLE_ICON} zIndexOffset={2000}>
+        <Marker position={DEPOT_COORDS} icon={DEPOT_ICON}>
           <Popup>
-            <div className="text-xs font-black text-black p-1 text-center">
-              🚚 Dağıtım Aracı (Mevcut Konum)
+            <div className="sf-popup-body">
+              <div className="sf-popup-head">
+                <span className="sf-popup-title">Merkez Dağıtım Deposu</span>
+              </div>
+              <span className="sf-popup-addr">Denizli Lojistik Üssü</span>
+              <span className="sf-popup-mono">37.7765° N, 29.0864° E</span>
             </div>
           </Popup>
         </Marker>
-      )}
 
-      {/* Customer Order Markers */}
-      {ordersWithCoords.map((order) => {
-        const isSelected = selectedOrder?.id === order.id;
-        return (
-          <Marker
-            key={order.id}
-            position={[order.latitude, order.longitude]}
-            icon={createColoredIcon(STATUS_COLORS[order.status] || '#6b7280', isSelected)}
-          >
+        {isNavigating && courierPosition && (
+          <Marker position={courierPosition} icon={VEHICLE_ICON} zIndexOffset={2000}>
             <Popup>
-              <div className="text-sm min-w-[180px] p-0.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-zinc-900">{order.customer_name}</span>
-                  <span className="text-xs font-semibold text-zinc-400">#{order.id}</span>
-                </div>
-                <p className="text-xs text-zinc-600 mt-1 leading-relaxed">{order.raw_address}</p>
-                <div className="mt-2 pt-1.5 border-t border-zinc-100 flex items-center justify-between text-xs">
-                  <span className="font-bold text-zinc-800">{order.status.replace('_', ' ')}</span>
-                  <span className="text-zinc-500 font-medium">{order.weight} kg</span>
-                </div>
+              <div className="sf-popup-body">
+                <span className="sf-popup-title">Dağıtım Aracı</span>
+                <span className="sf-popup-mono">
+                  {courierPosition[0].toFixed(4)}° N, {courierPosition[1].toFixed(4)}° E
+                </span>
               </div>
             </Popup>
           </Marker>
-        );
-      })}
+        )}
 
-      {/* ── Polylines Rendering ───────────────────────────────────── */}
-      {isNavigating ? (
-        /* Navigation Mode: Leg-by-leg dynamic styling */
-        routeLegs.map((legPositions, legIdx) => {
-          let color = '#15803d'; // Upcoming route: dark green
-          let opacity = 0.5;
-          let weight = 4.5;
-          let dashArray = null;
-
-          if (legIdx < currentStopIndex) {
-            // Past leg: sönük yeşil (faded muted green with dash)
-            color = '#86efac';
-            opacity = 0.35;
-            weight = 3.5;
-            dashArray = '6, 6';
-          } else if (legIdx === currentStopIndex) {
-            // Active leg (arabanın olduğu yerden gideceği yer): standout vibrant navigation blue
-            color = '#2563eb';
-            opacity = 1.0;
-            weight = 7;
-          }
-
+        {ordersWithCoords.map((order) => {
+          const isSelected = selectedOrder?.id === order.id;
           return (
-            <Polyline
-              key={`nav-leg-${legIdx}`}
-              positions={legPositions}
-              pathOptions={{
-                color,
-                weight,
-                opacity,
-                dashArray,
-                lineJoin: 'round',
-                lineCap: 'round',
-              }}
-            />
+            <Marker
+              key={order.id}
+              position={[order.latitude, order.longitude]}
+              icon={createStatusIcon(order.status, isSelected)}
+            >
+              <Popup>
+                <div className="sf-popup-body">
+                  <div className="sf-popup-head">
+                    <span className="sf-popup-title">{order.customer_name}</span>
+                    <span className="sf-popup-mono">#{order.id}</span>
+                  </div>
+                  <p className="sf-popup-addr">{order.raw_address}</p>
+                  <div className="sf-popup-foot">
+                    <span>{STATUS_LABELS[order.status] || order.status}</span>
+                    <span className="sf-popup-mono">{order.weight} kg</span>
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
           );
-        })
-      ) : (
-        /* Overview Mode: Full unified polylines */
-        overviewRouteLines.map((line, idx) => (
-          <Polyline
-            key={`overview-route-${idx}`}
-            positions={line.positions}
-            pathOptions={{
-              color: line.color,
-              weight: 5,
-              opacity: 0.85,
-              lineJoin: 'round',
-              lineCap: 'round',
-            }}
-          />
-        ))
-      )}
-    </MapContainer>
+        })}
+
+        {isNavigating
+          ? routeLegs.map((legPositions, legIdx) => {
+              let className = 'sf-poly-upcoming';
+              let opacity = 0.65;
+              let weight = 4;
+              let dashArray = null;
+
+              if (legIdx < currentStopIndex) {
+                className = 'sf-poly-past';
+                opacity = 0.45;
+                weight = 3;
+                dashArray = '6, 6';
+              } else if (legIdx === currentStopIndex) {
+                className = 'sf-poly-active';
+                opacity = 1.0;
+                weight = 6;
+              }
+
+              return (
+                <Polyline
+                  key={`nav-leg-${legIdx}`}
+                  positions={legPositions}
+                  pathOptions={{
+                    className,
+                    weight,
+                    opacity,
+                    dashArray,
+                    lineJoin: 'miter',
+                    lineCap: 'square',
+                  }}
+                />
+              );
+            })
+          : overviewRouteLines.map((line, idx) => (
+              <Polyline
+                key={`overview-route-${idx}`}
+                positions={line.positions}
+                pathOptions={{
+                  className: line.className,
+                  weight: 4,
+                  opacity: 0.9,
+                  lineJoin: 'miter',
+                  lineCap: 'square',
+                }}
+              />
+            ))}
+      </MapContainer>
+
+      <div className="sf-map-telemetry" aria-label="Harita telemetri bilgisi">
+        <span>
+          Depo <strong>37.7765° N, 29.0864° E</strong>
+        </span>
+        <span>
+          Koordinatlı <strong>{ordersWithCoords.length}/{orders.length}</strong>
+        </span>
+        {isNavigating && deliveryStops.length > 0 && (
+          <span>
+            Durak <strong>{Math.min(currentStopIndex + 1, deliveryStops.length)}/{deliveryStops.length}</strong>
+          </span>
+        )}
+      </div>
+    </>
   );
 }
 

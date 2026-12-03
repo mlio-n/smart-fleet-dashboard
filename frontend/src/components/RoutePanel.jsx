@@ -22,18 +22,40 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState(null);
+  const [showGaParams, setShowGaParams] = useState(false);
+  const [gaParams, setGaParams] = useState({
+    population_size: '80',
+    generations: '250',
+    mutation_rate: '0.25',
+    seed: '',
+  });
 
   const FIXED_VEHICLES = 1;
   const FIXED_CAPACITY = 1000;
+
+  const updateParam = (key) => (e) => {
+    setGaParams((prev) => ({ ...prev, [key]: e.target.value }));
+  };
 
   const handleGenerate = async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await generateRoutes({
+      const payload = {
         num_vehicles: FIXED_VEHICLES,
         vehicle_capacity: FIXED_CAPACITY,
-      });
+      };
+      const pop = parseInt(gaParams.population_size, 10);
+      const gen = parseInt(gaParams.generations, 10);
+      const mut = parseFloat(gaParams.mutation_rate);
+      const seedVal = gaParams.seed.trim() === '' ? null : parseInt(gaParams.seed, 10);
+
+      if (!Number.isNaN(pop)) payload.population_size = pop;
+      if (!Number.isNaN(gen)) payload.generations = gen;
+      if (!Number.isNaN(mut)) payload.mutation_rate = mut;
+      if (seedVal !== null && !Number.isNaN(seedVal)) payload.seed = seedVal;
+
+      const data = await generateRoutes(payload);
       onRoutesGenerated?.(data);
     } catch (err) {
       setError(formatRouteError(err, 'Rota optimizasyonu başarısız oldu.'));
@@ -66,80 +88,170 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
   };
 
   const hasRoutes = Boolean(routes && (!Array.isArray(routes.routes) || routes.routes.length > 0));
-
-  const routeDuration = routes?.routes?.[0]?.duration_minutes;
+  const primaryRoute = routes?.routes?.[0];
+  const deliveryStopCount = primaryRoute?.stops
+    ? primaryRoute.stops.filter((s) => s.node !== 'DEPOT').length
+    : 0;
+  const routeDuration = primaryRoute?.duration_minutes;
   const estimatedMins = routeDuration
     ? Math.round(routeDuration)
     : Math.round(((routes?.total_distance_m || 0) / 1000) * 2.2);
 
+  const history = Array.isArray(routes?.history) ? routes.history : [];
+  const firstHist = history[0];
+  const lastHist = history[history.length - 1];
+
   return (
-    <div className="sticky bottom-0 bg-zinc-50/95 backdrop-blur-md border-t border-zinc-200/80 rounded-b-3xl p-4 shadow-sm z-10">
+    <div className="sf-route-panel">
       {!hasRoutes ? (
         <>
           <button
             type="button"
+            onClick={() => setShowGaParams((v) => !v)}
+            aria-expanded={showGaParams}
+            className="sf-ga-toggle"
+          >
+            <span>GA parametreleri</span>
+            <span>{showGaParams ? 'Gizle' : '1 araç, 1000 kg'}</span>
+          </button>
+
+          {showGaParams && (
+            <div className="sf-ga-grid">
+              <div className="sf-ga-field">
+                <label htmlFor="ga-pop">Popülasyon</label>
+                <input
+                  id="ga-pop"
+                  name="population_size"
+                  type="number"
+                  min="10"
+                  max="2000"
+                  value={gaParams.population_size}
+                  onChange={updateParam('population_size')}
+                  className="sf-input sf-input--mono"
+                />
+              </div>
+
+              <div className="sf-ga-field">
+                <label htmlFor="ga-gen">Nesil</label>
+                <input
+                  id="ga-gen"
+                  name="generations"
+                  type="number"
+                  min="1"
+                  max="5000"
+                  value={gaParams.generations}
+                  onChange={updateParam('generations')}
+                  className="sf-input sf-input--mono"
+                />
+              </div>
+
+              <div className="sf-ga-field">
+                <label htmlFor="ga-mut">Mutasyon (0–1)</label>
+                <input
+                  id="ga-mut"
+                  name="mutation_rate"
+                  type="number"
+                  step="0.05"
+                  min="0"
+                  max="1"
+                  value={gaParams.mutation_rate}
+                  onChange={updateParam('mutation_rate')}
+                  className="sf-input sf-input--mono"
+                />
+              </div>
+
+              <div className="sf-ga-field">
+                <label htmlFor="ga-seed">Seed (opsiyonel)</label>
+                <input
+                  id="ga-seed"
+                  name="seed"
+                  type="number"
+                  placeholder="3 sn sınır"
+                  value={gaParams.seed}
+                  onChange={updateParam('seed')}
+                  className="sf-input sf-input--mono"
+                />
+              </div>
+
+              <span className="sf-ga-note">
+                Seed girilirse süre sınırı kalkar ve tüm nesiller tamamlanır.
+              </span>
+            </div>
+          )}
+
+          <button
+            type="button"
             onClick={handleGenerate}
             disabled={loading}
-            className="w-full bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-medium py-3.5 px-6 rounded-2xl shadow-xl shadow-green-900/10 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 text-sm flex items-center justify-center gap-2 cursor-pointer"
+            className="sf-btn sf-btn--primary sf-btn--full"
           >
-            {loading ? (
-              <span>Rotalar Hesaplanıyor...</span>
-            ) : (
-              <span>Rotaları Hesapla</span>
-            )}
+            {loading ? 'Rotalar hesaplanıyor…' : 'Rotaları hesapla'}
           </button>
 
           {error && (
-            <div className="mt-2.5 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div role="alert" className="sf-banner sf-banner--error">
               {error}
             </div>
           )}
         </>
       ) : (
-        <div className="rounded-3xl p-4 sm:p-5 bg-white/85 glass-card border border-green-200/80 text-zinc-800 shadow-xl shadow-green-900/10 flex flex-col gap-3">
-          <div>
-            <div className="flex items-center justify-between font-semibold text-zinc-900 text-xs">
-              <span>Dağıtım Rotası Hazır</span>
-              <span className="text-green-700 font-bold">{(routes.total_distance_m / 1000).toFixed(1)} km</span>
+        <div className="sf-route-summary">
+          <div className="sf-metric-grid">
+            <div className="sf-metric-cell">
+              <span className="sf-metric-label">Toplam mesafe</span>
+              <span className="sf-metric-val sf-metric-val--accent">
+                {(routes.total_distance_m / 1000).toFixed(1)} km
+              </span>
             </div>
-
-            <div className="mt-1 flex items-center justify-between text-xs text-zinc-600 font-medium">
-              <span>Ortalama Sürüş Süresi:</span>
-              <span className="font-semibold text-zinc-800">~{estimatedMins} dakika</span>
+            <div className="sf-metric-cell">
+              <span className="sf-metric-label">Tahmini süre</span>
+              <span className="sf-metric-val">~{estimatedMins} dk</span>
             </div>
-
-            {routes.unassigned_orders?.length > 0 && (
-              <p className="text-rose-700 font-medium text-xs mt-1.5">
-                {routes.unassigned_orders.length} sipariş atanamadı (kapasite veya konum dışı).
-              </p>
-            )}
+            <div className="sf-metric-cell">
+              <span className="sf-metric-label">Durak</span>
+              <span className="sf-metric-val">{deliveryStopCount}</span>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (onOpenPreview) {
-                onOpenPreview();
-              } else {
-                onStartJourney?.(routes);
-              }
-            }}
-            className="w-full rounded-2xl bg-green-700 hover:bg-green-800 text-white font-medium py-3.5 px-6 text-sm transition shadow-lg shadow-green-900/15 cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1"
-          >
-            Yolculuk Kartını Aç
-          </button>
+          {firstHist && lastHist && (
+            <div className="sf-ga-convergence-line">
+              GA yakınsama: Gen 0 ({(firstHist.best_fitness / 1000).toFixed(1)} km) / Gen {lastHist.generation} ({(lastHist.best_fitness / 1000).toFixed(1)} km)
+            </div>
+          )}
 
-          <button
-            type="button"
-            onClick={handleExportGeoJSON}
-            disabled={downloading}
-            className="w-full rounded-2xl bg-zinc-50 hover:bg-zinc-100 disabled:opacity-50 text-zinc-700 border border-zinc-200/80 font-medium py-2.5 px-4 text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-1.5"
-          >
-            {downloading ? 'GeoJSON Hazırlanıyor...' : 'GeoJSON İndir'}
-          </button>
+          {routes.unassigned_orders?.length > 0 && (
+            <div className="sf-banner sf-banner--warn">
+              {routes.unassigned_orders.length} sipariş araç kapasitesi nedeniyle atanamadı.
+            </div>
+          )}
+
+          <div className="sf-action-row">
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenPreview) {
+                  onOpenPreview();
+                } else {
+                  onStartJourney?.(routes);
+                }
+              }}
+              className="sf-btn sf-btn--primary"
+            >
+              Yolculuk kartını aç
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportGeoJSON}
+              disabled={downloading}
+              className="sf-btn"
+            >
+              {downloading ? 'Hazırlanıyor…' : 'GeoJSON indir'}
+            </button>
+          </div>
 
           {error && (
-            <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <div role="alert" className="sf-banner sf-banner--error">
               {error}
             </div>
           )}
