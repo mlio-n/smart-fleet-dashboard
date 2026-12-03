@@ -199,7 +199,7 @@ function MapView({
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          className="sf-osm-dark-tiles"
+          className="sf-osm-tiles"
         />
 
         <FlyToSelected selected={selectedOrder} isNavigating={isNavigating || showRoutePreview} />

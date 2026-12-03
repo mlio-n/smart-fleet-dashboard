@@ -1,7 +1,7 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Rim (deal 3/3, seed dark-high-contrast-industrial-gis-95f3·734f439c·2026-12-03·r0) · redesign: full
- * nav: top command bar with inline KPI strip · signature: square hairline dispatch rail beside live dark GIS viewport · states: loading, empty, error, full
- * axes: dark/grotesk-sans/warm · posture: committed · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, resolved via dark-filtered keyless OSM tiles, top-docked solver deck, and status-striped queue rows */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: light GIS (from Rim · 2026-12-03) · redesign: light-mode conversion
+ * nav: top command bar with inline KPI strip · signature: square hairline dispatch rail beside live light GIS viewport · states: loading, empty, error, full
+ * axes: light/grotesk-sans/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: E, resolved via crisp light zinc/white tokens, emerald accent, and native bright OSM tiles */
 @import "./tokens.css";
 @import "./base.css";
 
@@ -771,7 +771,7 @@ body,
   width: 100%;
   min-height: 36px;
   padding: var(--space-2xs) var(--space-sm);
-  background: var(--color-paper);
+  background: var(--color-paper-2);
   border: var(--rule-hair) solid var(--color-rule);
   color: var(--color-ink);
   font-size: var(--text-sm);
@@ -834,14 +834,14 @@ body,
   font-weight: 500;
 }
 
-/* Leaflet Dark Theme Overrides */
+/* Leaflet Light GIS Overrides */
 .sf-map-stage .leaflet-container {
   font-family: var(--font-body) !important;
   background: var(--color-map-bg) !important;
 }
 
 .sf-map-stage .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(94%) saturate(50%);
+  filter: saturate(0.92);
 }
 
 .leaflet-popup-content-wrapper,
@@ -893,7 +893,7 @@ body,
 .sf-marker {
   width: 14px;
   height: 14px;
-  border: 2px solid var(--color-paper);
+  border: 2px solid var(--color-paper-2);
   background: var(--color-muted);
 }
 
@@ -920,8 +920,8 @@ body,
 .sf-marker--selected {
   width: 18px;
   height: 18px;
-  border-color: var(--color-ink);
-  outline: 2px solid var(--color-accent);
+  border-color: var(--color-paper-2);
+  outline: 2px solid var(--color-ink);
   outline-offset: 1px;
 }
 
@@ -931,7 +931,7 @@ body,
   justify-content: center;
   width: 34px;
   height: 34px;
-  background: var(--color-paper-3);
+  background: var(--color-paper-2);
   border: 2px solid var(--color-accent);
   color: var(--color-accent);
 }
@@ -943,7 +943,7 @@ body,
   width: 34px;
   height: 34px;
   background: var(--color-accent);
-  border: 2px solid var(--color-ink);
+  border: 2px solid var(--color-paper-2);
   color: var(--color-accent-ink);
 }
 
