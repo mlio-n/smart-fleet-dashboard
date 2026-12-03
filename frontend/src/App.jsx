@@ -8,7 +8,7 @@ import RoutePanel from './components/RoutePanel';
 import MapView from './components/MapView';
 import NavigationHUD from './components/NavigationHUD';
 import { calculateDistanceKm } from './utils/geo';
-import { REFRESH_MS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH, DEPOT_COORDS } from './constants';
+import { REFRESH_MS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH, DEPOT_COORDS, STATUS_LABELS } from './constants';
 
 export default function App() {
   const [orders, setOrders] = useState([]);
@@ -241,6 +241,8 @@ export default function App() {
   }, []);
 
   const hudActive = isNavigating || showRoutePreview;
+  const isQueueCentered = orders.length === 0 && (loading || !error);
+  const activeFilterLabel = statusFilter ? (STATUS_LABELS[statusFilter] || statusFilter) : null;
 
   return (
     <div className={`sf-shell ${isResizing ? 'sf-shell--resizing' : ''}`}>
@@ -275,7 +277,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setIsNewOrderOpen(true)}
-            className="sf-btn sf-btn--sm sf-btn--primary"
+            className="sf-btn sf-btn--sm sf-btn--accent-outline"
           >
             + Yeni sipariş
           </button>
@@ -301,16 +303,36 @@ export default function App() {
           aria-label="Sipariş kuyruğu ve rota optimizasyonu"
           className={`sf-rail ${mobileView === 'map' && !hudActive ? 'is-collapsed-mobile' : ''}`}
         >
+          <RoutePanel
+            routes={routes}
+            onRoutesGenerated={handleRoutesGenerated}
+            onOpenPreview={handleOpenPreview}
+            onStartJourney={handleStartJourney}
+          />
+
           <div className="sf-rail-header">
             <h2 className="sf-rail-heading">Sipariş akışı</h2>
-            <span className="sf-rail-count">
-              {loading ? 'Yükleniyor…' : `${orders.length} kayıt${statusFilter ? ` (${statusFilter})` : ''}`}
-            </span>
+            <div className="sf-rail-header-meta">
+              {activeFilterLabel && (
+                <button
+                  type="button"
+                  onClick={() => handleFilterChange(null)}
+                  className="sf-btn--link"
+                >
+                  Tümü
+                </button>
+              )}
+              <span className="sf-rail-count">
+                {loading
+                  ? 'Yükleniyor…'
+                  : `${orders.length} kayıt${activeFilterLabel ? ` (${activeFilterLabel})` : ''}`}
+              </span>
+            </div>
           </div>
 
-          <div className="sf-queue">
+          <div className={`sf-queue ${isQueueCentered ? 'sf-queue--empty' : ''}`}>
             {error && (
-              <div role="alert" className="sf-banner sf-banner--error" style={{ margin: 'var(--space-sm)' }}>
+              <div role="alert" className="sf-banner sf-banner--error sf-queue-banner">
                 {error}
               </div>
             )}
@@ -332,7 +354,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setIsNewOrderOpen(true)}
-                  className="sf-btn sf-btn--sm sf-btn--primary"
+                  className="sf-btn sf-btn--sm sf-btn--accent-outline"
                 >
                   + Yeni sipariş ekle
                 </button>
@@ -351,13 +373,6 @@ export default function App() {
               />
             ))}
           </div>
-
-          <RoutePanel
-            routes={routes}
-            onRoutesGenerated={handleRoutesGenerated}
-            onOpenPreview={handleOpenPreview}
-            onStartJourney={handleStartJourney}
-          />
         </aside>
 
         {!hudActive && (

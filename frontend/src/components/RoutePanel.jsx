@@ -101,8 +101,15 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
   const firstHist = history[0];
   const lastHist = history[history.length - 1];
 
+  const gaSummaryText = `GA: Pop ${gaParams.population_size || 80}, ${gaParams.generations || 250} nesil, Mut ${gaParams.mutation_rate || '0.25'}`;
+
   return (
-    <div className="sf-route-panel">
+    <section className="sf-route-panel" aria-label="Rota optimizasyonu">
+      <div className="sf-route-head">
+        <h2 className="sf-section-heading">Rota optimizasyonu</h2>
+        <span className="sf-fleet-spec">1 araç / 1000 kg</span>
+      </div>
+
       {!hasRoutes ? (
         <>
           <button
@@ -111,8 +118,23 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
             aria-expanded={showGaParams}
             className="sf-ga-toggle"
           >
-            <span>GA parametreleri</span>
-            <span>{showGaParams ? 'Gizle' : '1 araç, 1000 kg'}</span>
+            <span className="sf-ga-summary">{gaSummaryText}</span>
+            <span className="sf-ga-toggle-label">
+              <span>{showGaParams ? 'Ayarları gizle' : 'GA ayarları'}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="square"
+                aria-hidden="true"
+                className="sf-ga-chevron"
+              >
+                <path d="M5 8l5 5 5-5" />
+              </svg>
+            </span>
           </button>
 
           {showGaParams && (
@@ -183,9 +205,30 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
             type="button"
             onClick={handleGenerate}
             disabled={loading}
-            className="sf-btn sf-btn--primary sf-btn--full"
+            className="sf-btn sf-btn--primary sf-btn--lg sf-btn--full"
           >
-            {loading ? 'Rotalar hesaplanıyor…' : 'Rotaları hesapla'}
+            {loading ? (
+              <>
+                <span className="sf-spinner sf-spinner--inline" aria-hidden="true" />
+                <span>Rotalar hesaplanıyor…</span>
+              </>
+            ) : (
+              <>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="square"
+                  aria-hidden="true"
+                >
+                  <path d="M5 4l11 6-11 6V4z" fill="currentColor" />
+                </svg>
+                <span>Rotaları hesapla</span>
+              </>
+            )}
           </button>
 
           {error && (
@@ -215,7 +258,7 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
 
           {firstHist && lastHist && (
             <div className="sf-ga-convergence-line">
-              GA yakınsama: Gen 0 ({(firstHist.best_fitness / 1000).toFixed(1)} km) / Gen {lastHist.generation} ({(lastHist.best_fitness / 1000).toFixed(1)} km)
+              Gen {firstHist.generation}: {(firstHist.best_fitness / 1000).toFixed(1)} km / Gen {lastHist.generation}: {(lastHist.best_fitness / 1000).toFixed(1)} km
             </div>
           )}
 
@@ -257,7 +300,7 @@ function RoutePanel({ routes, onRoutesGenerated, onStartJourney, onOpenPreview }
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
