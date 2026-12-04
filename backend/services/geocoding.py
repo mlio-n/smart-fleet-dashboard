@@ -8,6 +8,7 @@ using OpenStreetMap Nominatim with rate limiting and street fallbacks.
 import json
 import math
 import re
+import threading
 import time
 import logging
 from functools import lru_cache
@@ -31,9 +32,12 @@ logger = logging.getLogger("smart_fleet.geocoding")
 # ---------------------------------------------------------------------------
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-NOMINATIM_HEADERS = {"User-Agent": "ArvatoSupportPoC_v1.0"}
+NOMINATIM_HEADERS = {"User-Agent": "ArvatoSupportPoC_v1.0", "Accept-Language": "tr"}
 RATE_LIMIT_SLEEP = 1.2   # seconds – required by OSM usage policy
 MIN_PLACE_RANK = 26      # results below this threshold are treated as anomalies
+
+_nominatim_lock = threading.Lock()
+_last_request_ts = 0.0
 
 DISTRICTS_GEOJSON_PATH = Path(__file__).resolve().parent.parent / "data" / "denizli_districts.geojson"
 BOUNDARY_BUFFER_METERS = 750.0
@@ -80,6 +84,73 @@ def is_within_denizli_bounds(lat: float, lon: float) -> bool:
     return _get_prepared_denizli_boundary().contains(Point(x_m, y_m))
 
 
+_ADDRESS_NOISE_RE = re.compile(
+    r"(?i)(?:,?\s*\b(?:kapı\s*no|bina\s*no|no|kat|daire)\b\.?\s*:?\s*\d[\w/-]*|,?\s*\b(?:blok|apt)\b\.?\s*:?\s*[A-Za-z0-9]{1,4}\b)"
+)
+_PAU_UNIT_SUFFIXES = (
+    "fakültesi",
+    "yüksekokulu",
+    "enstitüsü",
+    "meslek yüksekokulu",
+    "hastanesi",
+    "yerleşkesi",
+    "kampüsü",
+    "teknokent",
+)
+_CONCRETE_PLACE_SUFFIXES = (
+    "caddesi",
+    "cad.",
+    "bulvarı",
+    "bulv.",
+    "sokak",
+    "sokağı",
+    "sok.",
+    "mahallesi",
+    "mah.",
+    "fakültesi",
+    "üniversitesi",
+    "yüksekokulu",
+    "enstitüsü",
+    "hastanesi",
+    "lisesi",
+    "okulu",
+    "avm",
+    "kampüsü",
+    "yerleşkesi",
+    "meydanı",
+    "parkı",
+    "stadyumu",
+    "otogarı",
+    "teknokent",
+)
+_GENERIC_DENIZLI_TOKENS = {"denizli", "pamukkale", "merkezefendi"}
+_TRAILING_DENIZLI_RE = re.compile(
+    r"(?i)(?:^|,\s*|\s+)(?:(?:pamukkale|merkezefendi)\s*(?:/|,)\s*)?denizli\s*$"
+)
+_LEADING_ADMIN_STREET_RE = re.compile(
+    r"(?i)^(?:[^,]+?\b(?:mahallesi|mah\.?|caddesi|cad\.?|cd\.?|bulvarı|bulv\.?|blv\.?|sokağı|sokak|sok\.?|sk\.?)\s*,?\s*)+"
+)
+
+
+def _tr_lower(text: str) -> str:
+    return text.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _strip_trailing_denizli(text: str) -> str:
+    return _TRAILING_DENIZLI_RE.sub("", text).strip(" ,./-")
+
+
+def _extract_poi_after_street_or_mahalle(text: str) -> tuple[str | None, str | None]:
+    """Strip leading Mahalle/Cadde/Bulvar/Sokak segments to isolate a trailing POI."""
+    stripped = _LEADING_ADMIN_STREET_RE.sub("", text).strip(" ,.-")
+    if not stripped or _tr_lower(stripped) == _tr_lower(text.strip()):
+        return None, None
+    core = _strip_trailing_denizli(stripped)
+    if not core or _tr_lower(core) in _GENERIC_DENIZLI_TOKENS:
+        return None, None
+    return stripped, core
+
+
 def extract_street_fallback(raw: str) -> str | None:
     """
     Extract street/avenue name and city for Nominatim fallback when exact
@@ -88,26 +159,116 @@ def extract_street_fallback(raw: str) -> str | None:
     if not raw:
         return None
     match = re.search(
-        r'([A-Za-z\u00C0-\u017F\s]+(?:Caddesi|Bulvarı|Cad\.|Bulv\.|Sokak|Sokağı|Sok\.))',
+        r"([A-Za-z\u00C0-\u017F0-9\s]+?\s+(?:Caddesi|Bulvarı|Sokak|Sokağı|(?:Cad|Cd|Bulv|Blv|Sok|Sk)\.?))(?=\s|,|/|$)",
         raw,
         re.IGNORECASE,
     )
     if not match:
         return None
     street = match.group(1).strip()
-    if ',' in street:
-        street = street.split(',')[-1].strip()
-    elif 'Mahallesi' in street:
-        street = street.split('Mahallesi')[-1].strip()
-    elif 'Mah.' in street:
-        street = street.split('Mah.')[-1].strip()
+    if "," in street:
+        street = street.split(",")[-1].strip()
+    street = re.sub(r"(?i)^.*?\b(?:mahallesi|mah\.?)\s+", "", street).strip()
+    street = re.sub(r"(?i)\b(?:cad|cd)\.?(?=\s|$)", "Caddesi", street)
+    street = re.sub(r"(?i)\b(?:bulv|blv)\.?(?=\s|$)", "Bulvarı", street)
+    street = re.sub(r"(?i)\b(?:sok|sk)\.?(?=\s|$)", "Sokak", street)
+    street = re.sub(r"\s+", " ", street).strip(" ,.")
+    if not street:
+        return None
 
     city = "Denizli"
+    raw_low = _tr_lower(raw)
     for d in ["Pamukkale", "Merkezefendi"]:
-        if d.lower() in raw.lower():
+        if d.lower() in raw_low:
             city = f"{d}, Denizli"
             break
     return f"{street}, {city}"
+
+
+def _append_candidate(candidates: list[str], seen: set[str], value: str | None) -> None:
+    if not value:
+        return
+    normalized = re.sub(r"\s*,\s*", ", ", re.sub(r"\s+", " ", value.strip())).strip(" ,")
+    if not normalized:
+        return
+    key = _tr_lower(normalized)
+    if key not in seen:
+        seen.add(key)
+        candidates.append(normalized)
+
+
+def _append_pau_variants(candidates: list[str], seen: set[str], segment: str | None) -> None:
+    if not segment:
+        return
+    core = _strip_trailing_denizli(segment)
+    if not core:
+        return
+    core_low = _tr_lower(core)
+    if "pamukkale üniversitesi" in core_low:
+        _append_candidate(candidates, seen, f"{core}, Denizli")
+        pau_alias = re.sub(r"(?i)pamukkale\s+üniversitesi", "PAÜ", core).strip()
+        _append_candidate(candidates, seen, f"{pau_alias}, Denizli")
+        sub_unit = re.sub(r"(?i)pamukkale\s+üniversitesi", "", core).strip(" ,.-")
+        if sub_unit and any(suf in _tr_lower(sub_unit) for suf in _PAU_UNIT_SUFFIXES):
+            _append_candidate(candidates, seen, f"{sub_unit}, Denizli")
+    elif re.search(r"(?i)\bpaü\b", core_low):
+        expanded = re.sub(r"(?i)\bpaü\b", "Pamukkale Üniversitesi", core).strip()
+        _append_candidate(candidates, seen, f"{expanded}, Denizli")
+        sub_unit = re.sub(r"(?i)\bpaü\b", "", core).strip(" ,.-")
+        if sub_unit and any(suf in _tr_lower(sub_unit) for suf in _PAU_UNIT_SUFFIXES):
+            _append_candidate(candidates, seen, f"{sub_unit}, Denizli")
+        _append_candidate(candidates, seen, f"{core}, Denizli")
+
+
+def build_geocoding_candidates(raw: str) -> list[str]:
+    """
+    Build ordered Nominatim fallback queries (most specific -> general) for
+    Turkish Denizli addresses, handling apartment noise, university/PAÜ
+    aliases, multi-segment POIs, and street-level fallbacks.
+    """
+    raw_clean = (raw or "").strip()
+    if not raw_clean:
+        return []
+
+    candidates: list[str] = []
+    seen: set[str] = set()
+
+    # 1. Exact input
+    _append_candidate(candidates, seen, raw_clean)
+
+    # 2. Strip building/apartment/floor tokens
+    stripped_noise = _ADDRESS_NOISE_RE.sub("", raw_clean)
+    cleaned = re.sub(r"\s*,\s*,+", ", ", stripped_noise).strip(" ,")
+    if cleaned:
+        _append_candidate(candidates, seen, cleaned)
+    else:
+        cleaned = raw_clean
+
+    # 3. Trailing POI after leading Mahalle/Cadde/Bulvar/Sokak prefixes
+    poi_with_region, poi_core = _extract_poi_after_street_or_mahalle(cleaned)
+    if poi_with_region:
+        _append_candidate(candidates, seen, poi_with_region)
+    if poi_core:
+        _append_candidate(candidates, seen, f"{poi_core}, Denizli")
+        _append_pau_variants(candidates, seen, poi_core)
+
+    # 4. Bidirectional Pamukkale Üniversitesi <-> PAÜ expansion on leading segment
+    lead = cleaned.split(",")[0].strip()
+    _append_pau_variants(candidates, seen, lead)
+
+    # 5. Multi-part comma-separated POI fallback
+    if "," in cleaned and len(lead.split()) >= 2:
+        _append_candidate(candidates, seen, f"{lead}, Denizli")
+
+    # 6. Street/avenue/boulevard fallback (with abbreviated suffixes expanded)
+    _append_candidate(candidates, seen, extract_street_fallback(cleaned))
+
+    # 7. Unqualified landmark/street -> append Denizli
+    cleaned_low = _tr_lower(cleaned)
+    if "denizli" not in cleaned_low and any(suf in cleaned_low for suf in _CONCRETE_PLACE_SUFFIXES):
+        _append_candidate(candidates, seen, f"{cleaned}, Denizli")
+
+    return candidates
 
 
 def _flag_anomaly(order: Order, place_rank: int | None = None) -> None:
@@ -120,40 +281,94 @@ def _flag_anomaly(order: Order, place_rank: int | None = None) -> None:
 
 
 def _nominatim_search(session: requests.Session, query: str) -> list:
-    """Run a single Nominatim search; raises on HTTP / network / JSON errors."""
-    response = session.get(
-        NOMINATIM_URL,
-        params={"q": query, "format": "json", "addressdetails": 1, "limit": 1},
-        timeout=10,
-    )
-    response.raise_for_status()
+    """Run a single rate-limited Nominatim search; retries once on 429/5xx."""
+    global _last_request_ts
+    params = {"q": query, "format": "json", "addressdetails": 1, "limit": 5}
+
+    with _nominatim_lock:
+        for attempt in range(2):
+            elapsed = time.monotonic() - _last_request_ts
+            if elapsed < RATE_LIMIT_SLEEP:
+                time.sleep(RATE_LIMIT_SLEEP - elapsed)
+            response = session.get(NOMINATIM_URL, params=params, timeout=10)
+            _last_request_ts = time.monotonic()
+            if response.status_code in (429, 500, 502, 503, 504) and attempt == 0:
+                logger.warning(
+                    "Nominatim HTTP %s for query %r; retrying after backoff.",
+                    response.status_code,
+                    query,
+                )
+                time.sleep(1.5)
+                continue
+            response.raise_for_status()
+            break
+
     results = response.json()
-    return results if isinstance(results, list) else []
+    if not isinstance(results, list) or not results:
+        return []
+
+    # Prefer results inside Denizli bounds while preserving Nominatim's relevance
+    # rank so vague area queries keep their low place_rank and trigger ANOMALY.
+    def _sort_key(item: dict) -> int:
+        try:
+            lat = float(item["lat"])
+            lon = float(item["lon"])
+            return 0 if is_within_denizli_bounds(lat, lon) else 1
+        except (KeyError, TypeError, ValueError):
+            return 1
+
+    return sorted(results, key=_sort_key)
+
+
+def search_nominatim_with_fallbacks(session: requests.Session, raw_address: str) -> list:
+    """Query Nominatim across ordered fallback candidates until a match is found."""
+    candidates = build_geocoding_candidates(raw_address)
+    for idx, query in enumerate(candidates):
+        if idx > 0:
+            logger.info("Geocoding fallback attempt %s for %r -> %r", idx, raw_address, query)
+        try:
+            results = _nominatim_search(session, query)
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("Nominatim request failed for query %r: %s", query, exc)
+            results = []
+        if results:
+            return results
+    return []
+
+
+def geocode_query_single(query: str) -> dict | None:
+    """Synchronously geocode an open address string using fallback candidates."""
+    cleaned = (query or "").strip()
+    if not cleaned:
+        return None
+
+    session = requests.Session()
+    session.headers.update(NOMINATIM_HEADERS)
+    adapter = HTTPAdapter(pool_connections=2, pool_maxsize=2)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+
+    try:
+        results = search_nominatim_with_fallbacks(session, cleaned)
+        if not results:
+            return None
+        best = results[0]
+        return {
+            "latitude": float(best["lat"]),
+            "longitude": float(best["lon"]),
+            "place_rank": int(best.get("place_rank", 0)),
+            "display_name": best.get("display_name", cleaned),
+        }
+    finally:
+        session.close()
 
 
 def _geocode_order(session: requests.Session, order: Order) -> None:
     """Geocode one order in place and apply the anomaly business rules."""
     order_id = order.id
+    results = search_nominatim_with_fallbacks(session, order.raw_address)
 
-    # 1. Primary Nominatim request
-    try:
-        results = _nominatim_search(session, order.raw_address)
-    except (requests.RequestException, ValueError) as exc:
-        logger.error("Nominatim request failed for order id=%s: %s", order_id, exc)
-        results = []
-
-    # 2. Turkish street-level fallback if exact address was empty
-    if not results:
-        fallback_query = extract_street_fallback(order.raw_address)
-        if fallback_query and fallback_query.lower() != order.raw_address.lower():
-            logger.info("Order id=%s Nominatim empty, trying street fallback: %r", order_id, fallback_query)
-            time.sleep(RATE_LIMIT_SLEEP)
-            try:
-                results = _nominatim_search(session, fallback_query)
-            except (requests.RequestException, ValueError) as fb_exc:
-                logger.warning("Fallback geocoding request failed for order id=%s: %s", order_id, fb_exc)
-
-    # 3. Business rule evaluation
+    # Business rule evaluation
     if not results:
         logger.warning("Order id=%s flagged ANOMALY – Nominatim returned no results.", order_id)
         _flag_anomaly(order)
@@ -200,8 +415,7 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
     session.mount("http://", adapter)
 
     try:
-        last_idx = len(order_ids) - 1
-        for idx, order_id in enumerate(order_ids):
+        for order_id in order_ids:
             try:
                 order: Order | None = db.get(Order, order_id)
                 if order is None:
@@ -219,9 +433,6 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
             except Exception as db_exc:  # noqa: BLE001 – keep processing remaining orders
                 logger.error("Failed to persist geocoding result for order id=%s: %s", order_id, db_exc)
                 db.rollback()
-            finally:
-                if idx < last_idx:
-                    time.sleep(RATE_LIMIT_SLEEP)
     finally:
         session.close()
         db.close()

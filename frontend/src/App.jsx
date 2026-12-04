@@ -695,8 +695,9 @@ export default function App() {
               setIsNewOrderOpen(false);
             }
             refresh();
-            // Automatically poll again once background geocoding completes
+            // Automatically poll again once background geocoding (incl. fallback candidates) completes
             setTimeout(() => refresh(), 1800);
+            setTimeout(() => refresh(), 3600);
           }}
         />
       )}

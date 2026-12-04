@@ -11,7 +11,7 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 - FastAPI (High-performance ASGI framework with lifespan lifecycle)
 - SQLAlchemy 2.0 (Modern mapped DeclarativeBase ORM)
 - SQLite (Local ACID-compliant relational persistence)
-- Evolutionary Genetic Algorithm (Custom Python GA-CVRP solver with OX1 crossover, 2-Opt/swap mutation, elitism, and penalty-based node dropping)
+- Evolutionary Genetic Algorithm (Custom Python Load-Dependent FCR-CVRP solver with OX1 crossover, 2-Opt/relocate/swap mutation, elitism, and penalty-based node dropping)
 - OSRM (Open Source Routing Machine for real street distance matrices and turn-by-turn GeoJSON geometry)
 - OpenStreetMap Nominatim API (Asynchronous forward geocoding with rate limiting)
 - Shapely 2.0+ (Point-in-polygon spatial validation with metric boundary buffering)
@@ -35,8 +35,8 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 
 ### 2. Evolutionary Genetic Algorithm (GA) CVRP Solver
 - Single-Vehicle Driver Scenario: Solves the Capacitated Vehicle Routing Problem (CVRP) starting and ending at the primary distribution depot (Denizli central depot: 37.7765 N, 29.0864 E). The UI fixes the workflow to 1 delivery vehicle (`1000 kg` capacity) tailored for single-driver dispatch and step-by-step navigation.
-- Initial Population & Giant-Tour Decoding: Combines a Nearest-Neighbor greedy seed with randomized customer permutations. During evolution, chromosomes are scored via integer scalar arithmetic, materialising final route structures only once for the winning tour.
-- Evolutionary Operators: Employs Tournament Selection (k=3), Order Crossover (OX1) to preserve stop ordering without duplicates, hybrid 2-Opt segment inversion and swap mutation, and Elitism across generations.
+- Initial Population & Giant-Tour Decoding: Combines a Nearest-Neighbor greedy seed with randomized customer permutations. During evolution, chromosomes are scored via scalar arithmetic combining road distance and Load-Dependent CVRP (Ton-Km / instantaneous payload × distance cost with `LOAD_PENALTY_FACTOR = 0.35`) so heavy shipments near the depot are unloaded earlier in the tour while materialising final route structures only once for the winning tour.
+- Evolutionary Operators: Employs Tournament Selection (k=3), Order Crossover (OX1) to preserve stop ordering without duplicates, hybrid 2-Opt segment inversion, relocate (insertion), and swap mutation, and Elitism across generations.
 - Configurable Hyperparameters & Convergence History: `POST /routes/generate` accepts optional `population_size`, `generations`, `mutation_rate`, and `seed`. Supplying `seed` disables the 3.0-second time limit and executes the full `generations` count for reproducible runs. Every generation logs `{generation, best_fitness, avg_fitness}` in the response `history` field.
 - Graceful Degradation: Applies `DROP_PENALTY` in the fitness evaluation so excess orders beyond vehicle capacity are safely reported as unassigned (and previously `ROUTED` dropped orders revert cleanly) rather than failing outright.
 
@@ -45,8 +45,8 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 - Rate-Limit Compliance: Enforces a 1.2-second delay between OSM requests to comply with OpenStreetMap policy.
 - Specificity Validation: Results with a Nominatim place_rank below 26 (e.g., city or region-level matches without street specificity) are automatically flagged as ANOMALY.
 - Boundary Validation (Point-in-Polygon): Automatic geocoding checks resolved coordinates against simplified OSM `admin_level=6` polygons for Denizli's 19 districts (`backend/data/denizli_districts.geojson`) with a 750 m metric buffer via Shapely; out-of-province matches are flagged as ANOMALY, whereas manual support resolutions (`/orders/{order_id}/resolve`) remain unrestricted.
-- Intelligent Street Extraction Fallback: When an exact address (with specific apartment or building numbers) yields no match, a regex parser extracts the core street, avenue, or boulevard (Caddesi, Bulvari, Sokak) and district (Pamukkale, Merkezefendi, Denizli) to retry with clean street-level coordinates.
-- Interactive Anomaly Address Geocoding: In `ResolveModal`, support agents enter a single open address ("Doğru Açık Adres") instead of raw lat/lon coordinates; submitting queries Nominatim (with street-level fallback) and automatically maps resolved `(lat, lng)` coordinates to `/orders/{order_id}/resolve`.
+- Intelligent Candidate Fallback: When an exact address (with apartment/floor numbers, university/campus phrasing, or multi-part POIs) yields no match, `build_geocoding_candidates` strips noise tokens (`No/Kat/Daire/Blok`), extracts Turkish streets (`Caddesi`, `Bulvarı`, `Sokak`), expands bidirectional campus aliases (`Pamukkale Üniversitesi` ↔ `PAÜ`), and falls back cleanly across multi-segment POIs in Denizli.
+- Interactive Anomaly Address Geocoding: In `ResolveModal`, support agents enter a single open address ("Doğru Açık Adres") instead of raw lat/lon coordinates; submitting queries `GET /orders/geocode` (sharing the same Nominatim + Turkish fallback pipeline as ingestion) and automatically maps resolved coordinates to `PATCH /orders/{order_id}/resolve`.
 
 ### 4. Interactive Command Center & Driver Navigation Mode
 - Full-Viewport Underlay Map: The Leaflet map spans the entire browser viewport behind floating glassmorphic interface panels.
@@ -125,6 +125,7 @@ smart-fleet-dashboard/
 | DELETE | /orders/{order_id} | Delete Order | Permanently removes an order from the database. |
 | DELETE | /orders | Clear All Orders | Truncates all orders and stored route plans from the database. |
 | GET | /orders/anomalies/ | List Anomalies | Lists orders currently in ANOMALY status requiring review. |
+| GET | /orders/geocode | Geocode Open Address | Resolves an open address string using Nominatim and Turkish campus/street fallbacks. |
 | PATCH | /orders/{order_id}/resolve | Resolve Anomaly | Allows support agents to manually correct coordinates for an anomalous order. |
 | POST | /orders/{order_id}/regeocode | Re-geocode Order | Clears stale coordinates, resets order to PENDING, and re-runs Nominatim geocoding. |
 | POST | /routes/generate | Generate Routes | Executes GA-CVRP optimization, persists the plan in `route_plans`, and returns routes, OSRM geometry, and `history`. |

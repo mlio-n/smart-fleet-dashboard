@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Order, OrderStatus, RoutePlan
 from schemas import OrderCreate, OrderUpdate, OrderResponse, OrderResolve
-from services.geocoding import process_orders_geocoding
+from services.geocoding import process_orders_geocoding, geocode_query_single
 
 logger = logging.getLogger("smart_fleet.orders")
 
@@ -105,6 +105,27 @@ def list_anomalies(db: Session = Depends(get_db)) -> list[Order]:
         .order_by(Order.created_at.desc())
         .all()
     )
+
+
+@router.get(
+    "/geocode",
+    status_code=status.HTTP_200_OK,
+    summary="Geocode an open address string",
+    description="Resolves a Turkish open address using Nominatim and Denizli campus/street fallbacks.",
+)
+def geocode_open_address(q: str) -> dict:
+    if not q or not q.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adres bulunamadı, lütfen daha açık yazın.",
+        )
+    result = geocode_query_single(q)
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Adres bulunamadı, lütfen daha açık yazın.",
+        )
+    return result
 
 
 @router.get(

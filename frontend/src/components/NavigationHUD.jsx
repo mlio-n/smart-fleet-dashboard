@@ -182,11 +182,11 @@ function NavigationHUD({
 
               {/* GA & GIS Solver Summary Bar */}
               <div className="glass-card rounded-xl px-3.5 py-2 mb-3.5 border border-white/60 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-                <span className="text-green-800 font-semibold">OSRM Yol Ağı · Genetik Algoritma</span>
+                <span className="text-green-800 font-semibold">OSRM Yol Ağı · Yük Duyarlı Genetik Algoritma</span>
                 {firstGen && lastGen && (
                   <span className="text-zinc-700 font-medium tabular-nums">
                     {unassignedCount === 0 && firstGen.best_fitness < 1_000_000
-                      ? `Nesil ${firstGen.generation}: ${(firstGen.best_fitness / 1000).toFixed(1)} km → Nesil ${lastGen.generation}: ${(lastGen.best_fitness / 1000).toFixed(1)} km`
+                      ? `Nesil ${firstGen.generation}: ${(firstGen.best_fitness / 1000).toFixed(1)} → Nesil ${lastGen.generation}: ${(lastGen.best_fitness / 1000).toFixed(1)} maliyet`
                       : `${lastGen.generation} nesil`}
                   </span>
                 )}
