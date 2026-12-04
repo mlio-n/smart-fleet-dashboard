@@ -1,4 +1,4 @@
-# Smart Fleet — 10 Dakikalık Canlı Sunum Konuşma Metni
+0# Smart Fleet — 10 Dakikalık Canlı Sunum Konuşma Metni
 
 > **Proje:** Smart Fleet (Coğrafi Bilgi Sistemleri × Evrimsel Hesaplama Ortak Projesi)  
 > **Sunan:** Muzaffer Sarıarslan (25253903)  
@@ -9,7 +9,7 @@
 ## Slayt 1: Smart Fleet: Akıllı Şehir İçi Dağıtım ve Rota Optimizasyonu  `[00:00 – 00:40 | 40 sn]`
 **Kategori:** CBS  ×  EVRİMSEL HESAPLAMA
 
-Merhabalar arkadaşlar ben sizlere hem Coğrafi Bilgi Sistemleri hem de Evrimsel Hesaplama derslerimizin ortak projesi olan Smart Fleet uygulamasını anlatacağım. 
+Merhabalar arkadaşlar ben sizlere iki dersimin ortak projesi olan Smart Fleet uygulamasını anlatacağım. 
 
 Bir kargo şoförünün sabah eline geçen onlarca karışık adresi önce harita bilimiyle temizleyip gerçek sokak mesafelerini ölçtük; ardından doğadaki evrim mantığını kullanan bir Genetik Algoritma ile kamyonun kapasitesini aşmadan gidebileceği en kısa teslimat sırasını bulduk.
 
@@ -25,14 +25,14 @@ Denizli'de sabah gelen 34–40 siparişte iki büyük sorun var: 'Denizli Otogar
 ## ==🔴Slayt 3: Sistem Nasıl İşliyor? (4 Adımda Büyük Resim)  `[01:30 – 02:25 | 55 sn]`==
 **Kategori:** GENEL MİMARİ
 
-Sistemin tamamına sağdaki şemadan bakalım. Dört net aşamamız var. Birinci adımda operatör siparişleri sisteme girer; arayüz hemen 'Beklemede' durumuna alır ve ekran kilitlenmez. İkinci adımda CBS tarafımız arka planda devreye girer: Her metin adresi enlem ve boylama çevirir, Denizli dışına taşan veya belirsiz kalanları yakalayıp 'Anomali' diye ayırır ve gerçek sokak mesafelerini hesaplar. Üçüncü adımda Evrimsel Hesaplama motorumuz devreye girer; 80 aday rotayı 250 nesil boyunca yarıştırarak 1000 kiloluk kapasiteyi aşmayan en kısa turu bulur. Dördüncü adımda ise sonuç hem şoförün ekranına adım adım 'Yolculuk Kartı' olarak düşer hem de QGIS gibi profesyonel CBS yazılımlarına aktarılmak üzere GeoJSON formatında indirilebilir.
+Bu slaytta sistemin baştan sona 4 adımlı akışını görüyorsunuz. Önce siparişler sisteme giriliyor ve beklemeden kaydediliyor. İkinci adımda CBS tarafı devreye girip adresleri harita noktasına çeviriyor, Denizli sınırını kontrol ediyor ve yol mesafelerini çıkarıyor. Üçüncü adımda Evrimsel Hesaplama motorumuz 1000 kiloluk sınırı aşmadan en kısa teslimat sırasını buluyor. Son adımda ise sonuç hem haritada ve şoförün Yolculuk Kartı'nda görünüyor hem de GeoJSON olarak dışa aktarılabiliyor. Kısaca; önce veriyi topluyoruz, haritada temizliyoruz, en iyi sırayı buluyoruz ve sahaya aktarıyoruz.
 
 ---
 
 ## Slayt 4: Adresten Haritaya: Geocoding ve Denizli Sınır Kalkanı  `[02:25 – 03:20 | 55 sn]`
 **Kategori:** CBS BÖLÜMÜ  ·  1 / 2
 
-CBS tarafımızın ilk kritik görevi: Yazılı bir adresi güvenilir bir harita noktasına dönüştürmek. Buna Geocoding diyoruz. Sistem OpenStreetMap Nominatim servisine 1.2 saniyelik hız sınırıyla sorar. Ama Türkiye'deki adreslerde sık yaşanan bir sorun vardır: Kapı no veya mahalle detayı yüzünden arama boş dönebilir. Bunun için kodumuza Türkçe sokak fallback mekanizması ekledik; regex ile adresteki Cadde, Bulvar veya Sokak adını çekip Pamukkale ya da Merkezefendi ile yeniden sorgular. Asıl güvenlik ise sağdaki gerçek Denizli haritasında gördüğünüz 19 ilçeli sınır kalkanıdır. Shapely kütüphanesiyle Point-in-Polygon testi yapıyoruz ve sınırlara 750 metre tolerans ekliyoruz. Eğer adres sadece 'Denizli Türkiye' gibi çok genel kalırsa veya başka bir şehre çıkarsa sistem bunu ANOMALY olarak işaretler; operatör harita arayüzündeki ResolveModal ile tek tıkla düzeltir.
+CBS tarafının ilk işi yazılı adresi haritada bir noktaya çevirmek. Bunu OpenStreetMap Nominatim ile yapıyoruz; eğer tam adres bulunamazsa sistem metinden Cadde, Bulvar veya Sokak adını ayıklayıp tekrar arıyor. Ardından sağdaki haritada gördüğünüz Denizli'nin 19 ilçelik sınırına bakıyoruz, sınırlara 750 metrelik bir pay da ekliyoruz. Tıpkı yemek uygulamalarının bölge dışı adresi elemesi gibi, sınır dışı veya fazla genel kalan adresleri kırmızı çarpı ile Anomali diye ayırıyoruz ve operatör harita üzerinden tek tıkla düzeltiyor.
 
 ---
 
@@ -88,6 +88,6 @@ Bu slayt projemizin en önemli özeti: İki dersimiz tam olarak nerede buluşuyo
 ## Slayt 11: Neler Kazandık? Özet ve Teşekkürler  `[09:15 – 09:45 | 30 sn]`
 **Kategori:** ÖZET VE SONUÇ
 
-Toparlamak gerekirse Smart Fleet projesiyle iki temel kazanım elde ettik. Coğrafi Bilgi Sistemleri tarafında; 19 ilçeli Denizli sınır doğrulaması, Türkçe sokak yedeklemeli geocoding, OSRM gerçek yol matrisi ve QGIS uyumlu GeoJSON çıktısı ürettik. Evrimsel Hesaplama tarafında ise; sıfırdan yazdığımız Giant-Tour kromozomlu, OX1 çaprazlamalı ve 2-Opt mutasyonlu Genetik Algoritma ile kapasite kısıtı altında yüksek kaliteli rotaları 3 saniyede bulduk. Dinlediğiniz için çok teşekkür ederim; şimdi sorularınızı alabilirim veya canlı demo ekranına geçebiliriz.
+Toparlamak gerekirse Smart Fleet projesiyle iki bambaşka konunun nasıl ortak noktada buluşabileceğinden bahsettik. Coğrafi Bilgi Sistemleri tarafında; 19 ilçeli Denizli sınır doğrulaması, Türkçe sokak yedeklemeli geocoding, OSRM gerçek yol matrisi ve QGIS uyumlu GeoJSON çıktısı ürettik. Evrimsel Hesaplama tarafında ise; sıfırdan yazdığımız Giant-Tour kromozomlu, OX1 çaprazlamalı ve 2-Opt mutasyonlu Genetik Algoritma ile kapasite kısıtı altında yüksek kaliteli rotaları 3 saniyede bulduk. Dinlediğiniz için çok teşekkür ederim; şimdi sorularınızı alabilirim veya canlı demo ekranına geçebiliriz.
 
 ---

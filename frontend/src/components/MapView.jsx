@@ -106,7 +106,7 @@ function FlyToSelected({ selected, isNavigating }) {
   return null;
 }
 
-function AutoFitRoute({ routes, isNavigating, showRoutePreview }) {
+function AutoFitRoute({ routes, isNavigating, showRoutePreview, sidebarWidth = 380 }) {
   const map = useMap();
   useEffect(() => {
     if (!isNavigating && routes?.routes?.length > 0) {
@@ -123,18 +123,23 @@ function AutoFitRoute({ routes, isNavigating, showRoutePreview }) {
         }
       });
       if (allPoints.length > 0) {
-        if (showRoutePreview) {
+        const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+        if (isDesktop) {
           map.fitBounds(allPoints, {
-            paddingTopLeft: [48, 320],
+            paddingTopLeft: [sidebarWidth + 48, showRoutePreview ? 120 : 88],
             paddingBottomRight: [48, 48],
             maxZoom: 15,
           });
         } else {
-          map.fitBounds(allPoints, { padding: [50, 50], maxZoom: 15 });
+          map.fitBounds(allPoints, {
+            paddingTopLeft: [36, showRoutePreview ? 220 : 72],
+            paddingBottomRight: [36, 48],
+            maxZoom: 15,
+          });
         }
       }
     }
-  }, [routes, isNavigating, showRoutePreview, map]);
+  }, [routes, isNavigating, showRoutePreview, sidebarWidth, map]);
   return null;
 }
 
@@ -176,6 +181,7 @@ function MapView({
   allDeliveryStops,
   activeLegIndex,
   completedLegCount = 0,
+  sidebarWidth = 380,
 }) {
   const ordersWithCoords = useMemo(
     () => orders.filter((o) => o.latitude != null && o.longitude != null),
@@ -248,8 +254,13 @@ function MapView({
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      <FlyToSelected selected={selectedOrder} isNavigating={isNavigating || showRoutePreview} />
-      <AutoFitRoute routes={routes} isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
+      <FlyToSelected selected={selectedOrder} isNavigating={isNavigating} />
+      <AutoFitRoute
+        routes={routes}
+        isNavigating={isNavigating}
+        showRoutePreview={showRoutePreview}
+        sidebarWidth={sidebarWidth}
+      />
       <CourierNavigationFocus isNavigating={isNavigating} courierPosition={courierPosition} />
       <AutoResizeMap isNavigating={isNavigating} showRoutePreview={showRoutePreview} />
 

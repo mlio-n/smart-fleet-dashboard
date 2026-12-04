@@ -152,6 +152,15 @@ function RoutePanel({
 
           <button
             type="button"
+            onClick={handleGenerate}
+            disabled={loading}
+            className="w-full rounded-2xl bg-green-50 hover:bg-green-100/90 disabled:opacity-50 text-green-800 border border-green-300/80 font-semibold py-2.5 px-4 text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            {loading ? 'Rotalar Hesaplanıyor...' : 'Rotaları Yeniden Hesapla'}
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportGeoJSON}
             disabled={downloading}
             className="w-full rounded-2xl bg-zinc-50 hover:bg-zinc-100 disabled:opacity-50 text-zinc-700 border border-zinc-200/80 font-medium py-2.5 px-4 text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-1.5"
