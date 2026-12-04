@@ -16,7 +16,13 @@ function Stop-PortListeners {
     $pids = @($conns | Where-Object { $_.OwningProcess -gt 4 } | Select-Object -ExpandProperty OwningProcess -Unique)
 
     foreach ($procId in $pids) {
-        & taskkill.exe /PID $procId /T /F 2>$null | Out-Null
+        $prevPref = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & taskkill.exe /PID $procId /T /F 2>$null | Out-Null
+        } finally {
+            $ErrorActionPreference = $prevPref
+        }
     }
 }
 
@@ -29,7 +35,7 @@ function Start-HiddenProcess {
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $env:ComSpec
-    $psi.Arguments = "/d /s /c `"$Command`""
+    $psi.Arguments = "/d /c `" $Command`""
     $psi.WorkingDirectory = $WorkingDirectory
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
@@ -54,8 +60,11 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 Stop-PortListeners -Ports @($BackendPort, $FrontendPort)
 Start-Sleep -Milliseconds 400
 
-$venvPython = Join-Path $RepoRoot '.venv\Scripts\python.exe'
-$pyExe = if (Test-Path $venvPython) { $venvPython } else { 'python' }
+$pyExe = @('.venv\Scripts\python.exe', 'venv\Scripts\python.exe') |
+    ForEach-Object { Join-Path $RepoRoot $_ } |
+    Where-Object { Test-Path $_ } |
+    Select-Object -First 1
+if (-not $pyExe) { $pyExe = 'python' }
 
 $backendLog = Join-Path $logDir 'backend.log'
 $frontendLog = Join-Path $logDir 'frontend.log'
