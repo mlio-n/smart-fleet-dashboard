@@ -1,52 +1,9 @@
 import { useState, useEffect } from 'react';
-import { resolveAnomaly } from '../api';
+import { geocodeAddress, resolveAnomaly } from '../api';
 import FloatingWindow from './FloatingWindow';
-
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
 const INPUT_CLASS =
   'mt-1.5 block w-full bg-zinc-50 rounded-xl border border-zinc-200/80 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:border-green-600 focus:ring-2 focus:ring-green-600 outline-none transition';
-
-/**
- * Extract street/avenue name and district for Nominatim fallback when an exact
- * Turkish address returns zero matches.
- */
-function extractStreetFallback(rawAddress) {
-  if (!rawAddress) return null;
-  const match = rawAddress.match(
-    /([A-Za-z\u00C0-\u017F\s]+(?:Caddesi|Bulvarı|Cad\.|Bulv\.|Sokak|Sokağı|Sok\.))/i
-  );
-  if (!match) return null;
-
-  let street = match[1].trim();
-  if (street.includes(',')) {
-    street = street.split(',').pop().trim();
-  } else if (street.includes('Mahallesi')) {
-    street = street.split('Mahallesi').pop().trim();
-  } else if (street.includes('Mah.')) {
-    street = street.split('Mah.').pop().trim();
-  }
-
-  let city = 'Denizli';
-  for (const district of ['Pamukkale', 'Merkezefendi']) {
-    if (rawAddress.toLowerCase().includes(district.toLowerCase())) {
-      city = `${district}, Denizli`;
-      break;
-    }
-  }
-  return `${street}, ${city}`;
-}
-
-async function queryNominatim(query) {
-  const url = `${NOMINATIM_URL}?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(query)}`;
-  const response = await fetch(url, {
-    headers: { 'Accept-Language': 'tr' },
-  });
-  if (!response.ok) {
-    throw new Error(`Nominatim HTTP ${response.status}`);
-  }
-  return response.json();
-}
 
 export default function ResolveModal({ order, onClose, onResolved, sidebarWidth = 380 }) {
   const [form, setForm] = useState({
@@ -77,22 +34,9 @@ export default function ResolveModal({ order, onClose, onResolved, sidebarWidth 
     setError(null);
 
     try {
-      let results = await queryNominatim(addressQuery);
-
-      if (!Array.isArray(results) || results.length === 0) {
-        const fallbackQuery = extractStreetFallback(addressQuery);
-        if (fallbackQuery && fallbackQuery.toLowerCase() !== addressQuery.toLowerCase()) {
-          results = await queryNominatim(fallbackQuery);
-        }
-      }
-
-      if (!Array.isArray(results) || results.length === 0) {
-        setError('Adres bulunamadı, lütfen daha açık yazın');
-        return;
-      }
-
-      const new_latitude = parseFloat(results[0].lat);
-      const new_longitude = parseFloat(results[0].lon);
+      const geo = await geocodeAddress(addressQuery);
+      const new_latitude = parseFloat(geo?.latitude);
+      const new_longitude = parseFloat(geo?.longitude);
 
       if (Number.isNaN(new_latitude) || Number.isNaN(new_longitude)) {
         setError('Adres bulunamadı, lütfen daha açık yazın');

@@ -28,6 +28,9 @@ export const regeocodeOrder = (orderId) =>
 export const resolveAnomaly = (orderId, payload) =>
   api.patch(`/orders/${orderId}/resolve`, payload).then((r) => r.data);
 
+export const geocodeAddress = (q) =>
+  api.get('/orders/geocode', { params: { q } }).then((r) => r.data);
+
 export const generateRoutes = (payload) =>
   api.post('/routes/generate', payload).then((r) => r.data);
 

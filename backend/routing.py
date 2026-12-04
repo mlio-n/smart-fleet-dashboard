@@ -14,6 +14,7 @@ Genetic Algorithm Architecture
    One Nearest-Neighbor greedy tour seed combined with random permutations.
 2. Scalar Fitness & Capacity Decoder (Uygunluk & Kapasite Dekoderi):
    Scores Giant-Tour chromosomes with pure scalar arithmetic during evolution
+   (FCR-CVRP: road distance plus instantaneous payload-distance burden)
    and materialises route structures once for the winning chromosome.
 3. Tournament Selection (Turnuva Seçilimi):
    Selects fit parents via k-way tournament comparisons.
@@ -21,7 +22,7 @@ Genetic Algorithm Architecture
    Preserves a contiguous slice from Parent 1 and fills remaining stops in
    Parent 2's relative order to prevent duplicate nodes.
 5. Hybrid Mutation (Mutasyon):
-   Applies 2-Opt sub-tour inversion (untangles crossing paths) or Swap mutation.
+   Applies 2-Opt sub-tour inversion, Relocate (single-stop insertion), or Swap mutation.
 6. Elitism (Elitizm):
    Carries the highest-fitness chromosomes directly to the next generation.
 """
@@ -41,6 +42,9 @@ logger = logging.getLogger("smart_fleet.routing")
 # Penalty per dropped customer node. Set high enough (100 km) so serving a
 # customer always dominates skipping it unless fleet capacity makes it infeasible.
 DROP_PENALTY = 100_000
+# Fuel/load burden factor (Xiao et al., 2012 FCR-CVRP): ~35% extra load-distance
+# cost at full payload vs. empty return, prioritizing early heavy-cargo unload.
+LOAD_PENALTY_FACTOR = 0.35
 
 POPULATION_SIZE = 80
 GENERATIONS = 250
@@ -111,14 +115,17 @@ def _evaluate_fitness(
 ) -> int:
     """
     Scalar fitness evaluation for the GA loop:
-    fitness_cost = total_distance_m + dropped_count * DROP_PENALTY.
-    Avoids allocating route dicts and node lists across generations.
+    fitness_cost = total_distance_m + load_penalty_m + dropped_count * DROP_PENALTY.
+    Uses summation by parts so carrying remaining payload along each leg equals
+    summing LOAD_PENALTY_FACTOR * (demand / capacity) * cumulative_route_distance.
     """
     total_distance = 0
+    load_penalty_m = 0.0
     dropped_count = 0
 
     vehicle_idx = 0
     current_load = 0
+    current_route_dist = 0
     last_node = 0
 
     for node in chromosome:
@@ -129,7 +136,12 @@ def _evaluate_fitness(
             continue
 
         if vehicle_idx < num_vehicles and current_load + demand <= vehicle_capacities[vehicle_idx]:
-            total_distance += distance_matrix[last_node][node]
+            step_dist = distance_matrix[last_node][node]
+            total_distance += step_dist
+            current_route_dist += step_dist
+            cap = vehicle_capacities[vehicle_idx]
+            if cap > 0 and demand > 0:
+                load_penalty_m += LOAD_PENALTY_FACTOR * (demand / cap) * current_route_dist
             last_node = node
             current_load += demand
             continue
@@ -139,10 +151,16 @@ def _evaluate_fitness(
             total_distance += distance_matrix[last_node][0]
             vehicle_idx += 1
             current_load = 0
+            current_route_dist = 0
             last_node = 0
 
             if vehicle_idx < num_vehicles and demand <= vehicle_capacities[vehicle_idx]:
-                total_distance += distance_matrix[0][node]
+                step_dist = distance_matrix[0][node]
+                total_distance += step_dist
+                current_route_dist = step_dist
+                cap = vehicle_capacities[vehicle_idx]
+                if cap > 0 and demand > 0:
+                    load_penalty_m += LOAD_PENALTY_FACTOR * (demand / cap) * current_route_dist
                 last_node = node
                 current_load = demand
                 assigned = True
@@ -157,7 +175,7 @@ def _evaluate_fitness(
         if remaining_empty > 0:
             total_distance += remaining_empty * distance_matrix[0][0]
 
-    return total_distance + dropped_count * DROP_PENALTY
+    return total_distance + int(round(load_penalty_m)) + dropped_count * DROP_PENALTY
 
 
 def _close_vehicle_route(
@@ -312,17 +330,24 @@ def _mutate(
 ) -> None:
     """
     Apply in-place stochastic mutation to maintain genetic diversity:
-    - 70% probability: 2-Opt segment reversal (eliminates crossing tour edges).
-    - 30% probability: Swap mutation between two randomly chosen stops.
+    - 55% probability: 2-Opt segment reversal (eliminates crossing tour edges).
+    - 30% probability: Relocate / single-stop insertion (moves heavy stops early).
+    - 15% probability: Swap mutation between two randomly chosen stops.
     """
     size = len(chromosome)
     if size < 2 or rng.random() > mutation_rate:
         return
 
-    i, j = sorted(rng.sample(range(size), 2))
-    if rng.random() < 0.7:
+    r = rng.random()
+    if r < 0.55:
+        i, j = sorted(rng.sample(range(size), 2))
         chromosome[i : j + 1] = reversed(chromosome[i : j + 1])
+    elif r < 0.85:
+        src, dst = rng.sample(range(size), 2)
+        gene = chromosome.pop(src)
+        chromosome.insert(dst, gene)
     else:
+        i, j = rng.sample(range(size), 2)
         chromosome[i], chromosome[j] = chromosome[j], chromosome[i]
 
 
@@ -334,7 +359,7 @@ def _history_entry(
     generation: int,
     evaluated_population: List[Tuple[int, List[int]]],
 ) -> Dict[str, Any]:
-    """Record best and mean fitness (metres + drop penalties) of a sorted population."""
+    """Record best and mean fitness (metres + load-distance penalty + drop penalties)."""
     costs = [cost for cost, _ in evaluated_population]
     return {
         "generation":   generation,
