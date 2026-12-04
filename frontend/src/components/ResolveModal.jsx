@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { resolveAnomaly } from '../api';
+import FloatingWindow from './FloatingWindow';
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
@@ -47,7 +48,7 @@ async function queryNominatim(query) {
   return response.json();
 }
 
-export default function ResolveModal({ order, onClose, onResolved }) {
+export default function ResolveModal({ order, onClose, onResolved, sidebarWidth = 380 }) {
   const [form, setForm] = useState({
     correct_address: order.raw_address ?? '',
     resolved_by: '',
@@ -115,101 +116,115 @@ export default function ResolveModal({ order, onClose, onResolved }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   return (
-    <div
+    <FloatingWindow
+      defaultWidth={500}
+      minWidth={340}
+      minHeight={380}
+      anchorOffsetLeft={sidebarWidth + 28}
+      defaultTop={84}
+      zIndex={2500}
       role="dialog"
-      aria-modal="true"
-      aria-labelledby="resolve-modal-title"
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-zinc-950/20 p-3 sm:p-4 backdrop-blur-sm animate-fade-backdrop"
-      onClick={onClose}
+      ariaModal={false}
+      ariaLabelledBy="resolve-modal-title"
+      className="animate-fade-backdrop"
     >
-      <form
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-panel p-5 sm:p-6 animate-modal-in relative shadow-xl shadow-green-900/10 flex flex-col gap-4"
-      >
-        {/* Specular highlight border effect at top */}
-        <div className="absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-white to-transparent pointer-events-none" />
-
-        <div className="flex items-center justify-between pb-4 border-b border-zinc-200/70">
-          <div className="flex items-start gap-2.5">
-            <span className="flex h-2.5 w-2.5 relative mt-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
-            </span>
-            <div>
-              <h3 id="resolve-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight">Anomali Çözümü</h3>
-              <p className="text-xs text-zinc-600 font-normal mt-0.5">Sipariş #{order.id} — {order.customer_name}</p>
+      {({ isExpanded, toggleExpand }) => (
+        <form onSubmit={handleSubmit} className="relative flex flex-col flex-1 min-h-0 gap-4">
+          <div
+            data-drag-handle
+            className="flex items-center justify-between pb-3.5 border-b border-zinc-200/70 cursor-grab active:cursor-grabbing select-none shrink-0"
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="flex h-2.5 w-2.5 relative mt-2 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-600"></span>
+              </span>
+              <div className="min-w-0">
+                <h3 id="resolve-modal-title" className="text-lg font-medium text-zinc-900 tracking-tight truncate">Anomali Çözümü</h3>
+                <p className="text-xs text-zinc-600 font-normal mt-0.5 truncate">Sipariş #{order.id} — {order.customer_name}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={toggleExpand}
+                title={isExpanded ? 'Küçült' : 'Büyüt'}
+                aria-label={isExpanded ? 'Pencereyi küçült' : 'Pencereyi büyüt'}
+                className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-2 py-1 rounded-lg hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
+              >
+                {isExpanded ? '⤡' : '⤢'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
+              >
+                ✕ Kapat
+              </button>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-xl hover:bg-white/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
-          >
-            ✕ Kapat
-          </button>
-        </div>
 
-        {error && (
-          <div className="rounded-xl bg-rose-50/85 border border-rose-200/70 p-3 text-xs text-rose-700 font-medium">
-            {error}
+          {error && (
+            <div className="rounded-xl bg-rose-50/85 border border-rose-200/70 p-3 text-xs text-rose-700 font-medium shrink-0">
+              {error}
+            </div>
+          )}
+
+          <div className="glass-card rounded-2xl p-4 sm:p-6 border border-white/60 flex flex-col gap-4">
+            <label className="block">
+              <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Doğru Açık Adres</span>
+              <input
+                type="text"
+                required
+                value={form.correct_address}
+                onChange={set('correct_address')}
+                placeholder="Örn: Çamlaraltı Mah., Çamlık Caddesi, Pamukkale, Denizli"
+                className={INPUT_CLASS}
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Destek Temsilcisi Adı</span>
+              <input
+                type="text"
+                required
+                value={form.resolved_by}
+                onChange={set('resolved_by')}
+                placeholder="Örn: ahmet.destek"
+                className={INPUT_CLASS}
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Açıklama / Not (Opsiyonel)</span>
+              <textarea
+                rows={2}
+                value={form.support_note}
+                onChange={set('support_note')}
+                placeholder="Örn: Müşteri adresi telefonla teyit edilerek düzeltildi."
+                className={`${INPUT_CLASS} resize-none`}
+              />
+            </label>
           </div>
-        )}
 
-        <div className="glass-card rounded-2xl p-4 sm:p-6 border border-white/60 flex flex-col gap-4">
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Doğru Açık Adres</span>
-            <input
-              type="text"
-              required
-              value={form.correct_address}
-              onChange={set('correct_address')}
-              placeholder="Örn: Çamlaraltı Mah., Çamlık Caddesi, Pamukkale, Denizli"
-              className={INPUT_CLASS}
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Destek Temsilcisi Adı</span>
-            <input
-              type="text"
-              required
-              value={form.resolved_by}
-              onChange={set('resolved_by')}
-              placeholder="Örn: ahmet.destek"
-              className={INPUT_CLASS}
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">Açıklama / Not (Opsiyonel)</span>
-            <textarea
-              rows={2}
-              value={form.support_note}
-              onChange={set('support_note')}
-              placeholder="Örn: Müşteri adresi telefonla teyit edilerek düzeltildi."
-              className={`${INPUT_CLASS} resize-none`}
-            />
-          </label>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-200/70">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-zinc-700 hover:bg-zinc-100 rounded-2xl px-5 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
-          >
-            İptal
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-green-700 hover:bg-green-800 text-white rounded-2xl py-3.5 px-6 text-sm font-medium shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
-          >
-            {loading ? 'Adres Çözümleniyor...' : 'Anomaliyi Çöz'}
-          </button>
-        </div>
-      </form>
-    </div>
+          <div className="mt-auto flex items-center justify-end gap-3 pt-4 border-t border-zinc-200/70 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-zinc-700 hover:bg-zinc-100 rounded-2xl px-5 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition cursor-pointer"
+            >
+              İptal
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="bg-green-700 hover:bg-green-800 text-white rounded-2xl py-3.5 px-6 text-sm font-medium shadow-lg shadow-green-900/15 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer disabled:opacity-50"
+            >
+              {loading ? 'Adres Çözümleniyor...' : 'Anomaliyi Çöz'}
+            </button>
+          </div>
+        </form>
+      )}
+    </FloatingWindow>
   );
 }

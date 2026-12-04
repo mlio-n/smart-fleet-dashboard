@@ -392,16 +392,13 @@ export default function App() {
           allDeliveryStops={allRouteDeliveryStops}
           activeLegIndex={activeLegIndex}
           completedLegCount={completedLegCount}
+          sidebarWidth={sidebarWidth}
         />
       </div>
 
       {/* ── Top-Right Floating Glass Island (Metrics & Filters) ── */}
       <div
-        className={`absolute top-3 left-3 right-3 md:left-auto md:top-3.5 md:right-4 z-30 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
-          isNavigating || showRoutePreview
-            ? '-translate-y-32 opacity-0 pointer-events-none'
-            : 'translate-y-0 opacity-100'
-        }`}
+        className="absolute top-3 left-3 right-3 md:left-auto md:top-3.5 md:right-4 z-30 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform translate-y-0 opacity-100"
       >
         <StatsBar stats={stats} activeFilter={statusFilter} onFilter={handleFilterChange} />
       </div>
@@ -417,7 +414,7 @@ export default function App() {
         className={`absolute z-20 flex flex-col glass-panel rounded-3xl overflow-hidden shadow-[0_20px_50px_-10px_rgba(0,0,0,0.18)] pointer-events-auto max-md:!w-[calc(100vw-1.5rem)] max-md:!left-3 max-md:!top-auto max-md:!bottom-3 max-md:max-h-[54vh] ${
           isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
         } ${
-          isNavigating || showRoutePreview ? '-translate-x-[120%] opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
+          isNavigating ? '-translate-x-[120%] opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
         }`}
       >
         {/* Header: Clean Brand & Order Stream with Glassmorphism */}
@@ -601,7 +598,7 @@ export default function App() {
 
       {/* ── Resizer Drag Bar (Clean Inset Pill - Desktop Only) ─────── */}
       <div
-        onMouseDown={isNavigating || showRoutePreview ? undefined : startResizing}
+        onMouseDown={isNavigating ? undefined : startResizing}
         style={{
           left: `${sidebarWidth + 16}px`,
           top: '46px',
@@ -609,7 +606,7 @@ export default function App() {
         }}
         className={`group hidden md:flex absolute w-6 -ml-3 cursor-col-resize z-[25] items-center justify-center ${
           isResizing ? 'transition-none select-none' : 'transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
-        } ${isNavigating || showRoutePreview ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+        } ${isNavigating ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         title="Genişliği ayarlamak için sürükleyin"
       >
         {/* Straight Edge Guide (Safely stops before rounded corners) */}
@@ -657,6 +654,7 @@ export default function App() {
         remainingDurationMins={remainingMetrics.durationMins}
         currentTargetStop={currentTargetStop}
         distanceToNextStop={distanceToNextStop}
+        sidebarWidth={isNavigating ? 0 : sidebarWidth}
         onStartJourney={handleStartJourney}
         onExitNavigation={handleExitNavigation}
         onFinishRoute={handleFinishRoute}
@@ -690,6 +688,7 @@ export default function App() {
       {/* New Order Modal */}
       {isNewOrderOpen && (
         <NewOrderModal
+          sidebarWidth={sidebarWidth}
           onClose={() => setIsNewOrderOpen(false)}
           onCreated={(keepOpen) => {
             if (!keepOpen) {
@@ -706,6 +705,7 @@ export default function App() {
       {resolveTarget && (
         <ResolveModal
           order={resolveTarget}
+          sidebarWidth={sidebarWidth}
           onClose={() => setResolveTarget(null)}
           onResolved={() => {
             setResolveTarget(null);
