@@ -124,6 +124,36 @@ _CONCRETE_PLACE_SUFFIXES = (
     "teknokent",
 )
 _GENERIC_DENIZLI_TOKENS = {"denizli", "pamukkale", "merkezefendi"}
+_ADMIN_ONLY_TOKENS = frozenset({
+    # 19 Denizli districts (Turkish lowercase + ASCII-folded variants)
+    "acıpayam", "acipayam",
+    "babadağ", "babadag",
+    "baklan",
+    "bekilli",
+    "beyağaç", "beyagac",
+    "bozkurt",
+    "buldan",
+    "çal", "cal",
+    "çameli", "cameli",
+    "çardak", "cardak",
+    "çivril", "civril",
+    "güney", "guney",
+    "honaz",
+    "kale",
+    "merkezefendi",
+    "pamukkale",
+    "sarayköy", "saraykoy",
+    "serinhisar",
+    "tavas",
+    # Province, country, and generic administrative labels
+    "denizli",
+    "türkiye", "turkiye", "turkey",
+    "merkez",
+    "ilçesi", "ilcesi",
+    "ili", "il",
+    "ege",
+    "bölgesi", "bolgesi",
+})
 _TRAILING_DENIZLI_RE = re.compile(
     r"(?i)(?:^|,\s*|\s+)(?:(?:pamukkale|merkezefendi)\s*(?:/|,)\s*)?denizli\s*$"
 )
@@ -134,6 +164,14 @@ _LEADING_ADMIN_STREET_RE = re.compile(
 
 def _tr_lower(text: str) -> str:
     return text.replace("İ", "i").replace("I", "ı").lower()
+
+
+def is_vague_admin_only_address(raw: str) -> bool:
+    """Return True if raw contains only district/province/country/postal-code tokens."""
+    tokens = re.findall(r"[a-zçğıöşü0-9]+", _tr_lower(raw or ""))
+    if not tokens:
+        return True
+    return all(tok in _ADMIN_ONLY_TOKENS or re.fullmatch(r"20\d{3}", tok) for tok in tokens)
 
 
 def _strip_trailing_denizli(text: str) -> str:
@@ -227,7 +265,7 @@ def build_geocoding_candidates(raw: str) -> list[str]:
     aliases, multi-segment POIs, and street-level fallbacks.
     """
     raw_clean = (raw or "").strip()
-    if not raw_clean:
+    if not raw_clean or is_vague_admin_only_address(raw_clean):
         return []
 
     candidates: list[str] = []
