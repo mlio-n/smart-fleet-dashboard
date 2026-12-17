@@ -42,7 +42,7 @@ A driver-centric delivery operations and single-vehicle CVRP route optimization 
 
 ### 3. Asynchronous Geocoding with Turkish Street Fallback
 - Non-blocking Ingestion: Orders submitted via batch or single endpoints are saved immediately in PENDING status. Geocoding runs in the background using FastAPI BackgroundTasks.
-- Rate-Limit Compliance: Enforces a 1.2-second delay between OSM requests to comply with OpenStreetMap policy.
+- Rate-Limit & Cache Compliance: Enforces a 1.2-second delay between external OSM requests with an in-memory Nominatim query cache and thread synchronization so `POST /routes/generate` automatically awaits any in-flight `PENDING` geocoding tasks before optimizing.
 - Specificity Validation: Results with a Nominatim place_rank below 26 (e.g., city or region-level matches without street specificity) are automatically flagged as ANOMALY.
 - Boundary Validation (Point-in-Polygon): Automatic geocoding checks resolved coordinates against simplified OSM `admin_level=6` polygons for Denizli's 19 districts (`backend/data/denizli_districts.geojson`) with a 750 m metric buffer via Shapely; out-of-province matches are flagged as ANOMALY, whereas manual support resolutions (`/orders/{order_id}/resolve`) remain unrestricted.
 - Intelligent Candidate Fallback: When an exact address (with apartment/floor numbers, university/campus phrasing, or multi-part POIs) yields no match, `build_geocoding_candidates` strips noise tokens (`No/Kat/Daire/Blok`), extracts Turkish streets (`Caddesi`, `Bulvarı`, `Sokak`), expands bidirectional campus aliases (`Pamukkale Üniversitesi` ↔ `PAÜ`), and falls back cleanly across multi-segment POIs in Denizli.

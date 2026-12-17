@@ -32,7 +32,15 @@ function OrderCard({
   onSelect,
   scale = 1,
 }) {
-  const config = STATUS_CONFIG[order.status] || STATUS_CONFIG.PENDING;
+  const isGeocoding =
+    order.status === 'PENDING' && (order.latitude == null || order.longitude == null);
+  const config = isGeocoding
+    ? {
+        label: 'Konumlandırılıyor...',
+        badge:
+          'bg-sky-50 text-sky-700 border border-sky-200/70 rounded-full px-2.5 py-0.5 text-xs font-medium animate-pulse',
+      }
+    : STATUS_CONFIG[order.status] || STATUS_CONFIG.PENDING;
 
   // Proportional sizing based on sidebar scale factor
   const titleSize = Math.round(15 * scale);

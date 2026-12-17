@@ -209,6 +209,10 @@ export default function App() {
   }, [allRouteDeliveryStops]);
 
   const deliveredCount = allRouteDeliveryStops.length - remainingDeliveryStops.length;
+  const pendingGeocodingCount = useMemo(
+    () => orders.filter((o) => o.status === 'PENDING' && (o.latitude == null || o.longitude == null)).length,
+    [orders]
+  );
 
   const legDistancesM = useMemo(
     () =>
@@ -590,6 +594,7 @@ export default function App() {
           remainingDurationMins={remainingMetrics.durationMins}
           remainingStopCount={remainingDeliveryStops.length}
           deliveredCount={deliveredCount}
+          pendingGeocodingCount={pendingGeocodingCount}
           onRoutesGenerated={handleRoutesGenerated}
           onOpenPreview={handleOpenPreview}
           onStartJourney={handleStartJourney}

@@ -24,6 +24,7 @@ function RoutePanel({
   remainingDurationMins,
   remainingStopCount,
   deliveredCount = 0,
+  pendingGeocodingCount = 0,
   onRoutesGenerated,
   onStartJourney,
   onOpenPreview,
@@ -100,11 +101,21 @@ function RoutePanel({
             className="w-full bg-green-700 hover:bg-green-800 disabled:opacity-50 text-white font-medium py-3.5 px-6 rounded-2xl shadow-xl shadow-green-900/10 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 text-sm flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
-              <span>Rotalar Hesaplanıyor...</span>
+              <span>
+                {pendingGeocodingCount > 0
+                  ? 'Konumlar bekleniyor & rota hesaplanıyor...'
+                  : 'Rotalar Hesaplanıyor...'}
+              </span>
             ) : (
               <span>Rotaları Hesapla</span>
             )}
           </button>
+
+          {!loading && pendingGeocodingCount > 0 && (
+            <p className="mt-2 text-[11px] text-sky-700 font-medium text-center">
+              {pendingGeocodingCount} sipariş konumlandırılıyor — rota hesabında otomatik beklenecek.
+            </p>
+          )}
 
           {error && (
             <div className="mt-2.5 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
@@ -156,8 +167,18 @@ function RoutePanel({
             disabled={loading}
             className="w-full rounded-2xl bg-green-50 hover:bg-green-100/90 disabled:opacity-50 text-green-800 border border-green-300/80 font-semibold py-2.5 px-4 text-xs transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-1 cursor-pointer flex items-center justify-center gap-1.5"
           >
-            {loading ? 'Rotalar Hesaplanıyor...' : 'Rotaları Yeniden Hesapla'}
+            {loading
+              ? pendingGeocodingCount > 0
+                ? 'Konumlar bekleniyor & rota hesaplanıyor...'
+                : 'Rotalar Hesaplanıyor...'
+              : 'Rotaları Yeniden Hesapla'}
           </button>
+
+          {!loading && pendingGeocodingCount > 0 && (
+            <p className="text-[11px] text-sky-700 font-medium text-center">
+              {pendingGeocodingCount} sipariş konumlandırılıyor — rota hesabında otomatik beklenecek.
+            </p>
+          )}
 
           <button
             type="button"

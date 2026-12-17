@@ -13,7 +13,12 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models import Order, OrderStatus, RoutePlan
 from schemas import OrderCreate, OrderUpdate, OrderResponse, OrderResolve
-from services.geocoding import process_orders_geocoding, geocode_query_single
+from services.geocoding import (
+    clear_in_flight_order_ids,
+    geocode_query_single,
+    mark_geocoding_queued,
+    process_orders_geocoding,
+)
 
 logger = logging.getLogger("smart_fleet.orders")
 
@@ -63,6 +68,7 @@ def create_orders_batch(
     db.commit()
 
     logger.info("Batch ingested – %s order(s) saved (ids=%s). Geocoding dispatched.", len(order_ids), order_ids)
+    mark_geocoding_queued(order_ids)
     background_tasks.add_task(process_orders_geocoding, order_ids)
 
     return {
@@ -166,6 +172,7 @@ def create_single_order(
     db.refresh(order)
 
     logger.info("Single order created (id=%s). Geocoding dispatched.", order.id)
+    mark_geocoding_queued([order.id])
     background_tasks.add_task(process_orders_geocoding, [order.id])
     return order
 
@@ -185,6 +192,7 @@ def delete_order(order_id: int, db: Session = Depends(get_db)) -> None:
         )
     db.delete(order)
     db.commit()
+    clear_in_flight_order_ids([order_id])
     logger.info("Order id=%s deleted successfully.", order_id)
 
 
@@ -198,6 +206,7 @@ def delete_all_orders(db: Session = Depends(get_db)) -> None:
     db.query(Order).delete()
     db.query(RoutePlan).delete()
     db.commit()
+    clear_in_flight_order_ids()
     logger.info("All orders and stored route plans cleared successfully.")
 
 
@@ -265,6 +274,7 @@ def update_order(
 
     if address_changed:
         logger.info("Order id=%s address changed. Re-geocoding dispatched.", order_id)
+        mark_geocoding_queued([order.id])
         background_tasks.add_task(process_orders_geocoding, [order.id])
 
     return order
@@ -299,6 +309,7 @@ def regeocode_order(
     db.refresh(order)
 
     logger.info("Order id=%s re-geocoding requested.", order_id)
+    mark_geocoding_queued([order.id])
     background_tasks.add_task(process_orders_geocoding, [order.id])
     return order
 
