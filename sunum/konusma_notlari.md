@@ -1,4 +1,4 @@
-0# Smart Fleet — 10 Dakikalık Canlı Sunum Konuşma Metni
+# Smart Fleet — 10 Dakikalık Canlı Sunum Konuşma Metni
 
 > **Proje:** Smart Fleet (Coğrafi Bilgi Sistemleri × Evrimsel Hesaplama Ortak Projesi)  
 > **Sunan:** Muzaffer Sarıarslan (25253903)  
@@ -22,7 +22,7 @@ Denizli'de sabah gelen 34–40 siparişte iki büyük sorun var: 'Denizli Otogar
 
 ---
 
-## ==🔴Slayt 3: Sistem Nasıl İşliyor? (4 Adımda Büyük Resim)  `[01:30 – 02:25 | 55 sn]`==
+## Slayt 3: Sistem Nasıl İşliyor? (4 Adımda Büyük Resim)  `[01:30 – 02:25 | 55 sn]`
 **Kategori:** GENEL MİMARİ
 
 Bu slaytta sistemin baştan sona 4 adımlı akışını görüyorsunuz. Önce siparişler sisteme giriliyor ve beklemeden kaydediliyor. İkinci adımda CBS tarafı devreye girip adresleri harita noktasına çeviriyor, Denizli sınırını kontrol ediyor ve yol mesafelerini çıkarıyor. Üçüncü adımda Evrimsel Hesaplama motorumuz 1000 kiloluk sınırı aşmadan en kısa teslimat sırasını buluyor. Son adımda ise sonuç hem haritada ve şoförün Yolculuk Kartı'nda görünüyor hem de GeoJSON olarak dışa aktarılabiliyor. Kısaca; önce veriyi topluyoruz, haritada temizliyoruz, en iyi sırayı buluyoruz ve sahaya aktarıyoruz.
@@ -91,3 +91,14 @@ Bu slayt projemizin en önemli özeti: İki dersimiz tam olarak nerede buluşuyo
 Toparlamak gerekirse Smart Fleet projesiyle iki bambaşka konunun nasıl ortak noktada buluşabileceğinden bahsettik. Coğrafi Bilgi Sistemleri tarafında; 19 ilçeli Denizli sınır doğrulaması, Türkçe sokak yedeklemeli geocoding, OSRM gerçek yol matrisi ve QGIS uyumlu GeoJSON çıktısı ürettik. Evrimsel Hesaplama tarafında ise; sıfırdan yazdığımız Giant-Tour kromozomlu, OX1 çaprazlamalı ve 2-Opt mutasyonlu Genetik Algoritma ile kapasite kısıtı altında yüksek kaliteli rotaları 3 saniyede bulduk. Dinlediğiniz için çok teşekkür ederim; şimdi sorularınızı alabilirim veya canlı demo ekranına geçebiliriz.
 
 ---
+
+## Olası Sorular ve Kısa Cevaplar
+
+- **Soru 1 — Demo verisinde toplam yük 221.8 kg, araç kapasitesi ise 1000 kg; kapasite kısıtı burada nasıl test ediliyor?**
+  Demo setindeki 34 geçerli paket toplam **221.8 kg** olduğu için tek tura sığdı; ancak araç kapasitesi düşürüldüğünde (örneğin **150 kg** yapıldığında) kapasite dekoderi sığmayan paketleri `dropped` listesine ayırır ve her dışarıda kalan sipariş için uygunluk maliyetine **+100 km (`100.000 m`)** ceza ekleyerek algoritmayı önce mümkün olan maksimum paketi sığdırmaya zorlar.
+
+- **Soru 2 — En Yakın Komşu tohumu zaten 61.1 km buluyor; Genetik Algoritma ile 52.0 km'ye düşmek ne kazandırıyor?**
+  Rastgele başlangıç ortalamasına (`173.7 km`) göre **%70**, açgözlü En Yakın Komşu tohumuna (`61.1 km`) göre bile ek **~%15 (`9.1 km`)** tasarruf sağlanıyor. Durak sayısı ve kapasite kısıtları arttıkça açgözlü algoritmalar yerel minimuma takılırken, GA özellikle OX1 çaprazlama ve 2-Opt düğüm açma hamleleriyle bu tuzaktan kurtulur.
+
+- **Soru 3 — Sunum veya saha sırasında internet kesilirse / OSRM yanıt vermezse ne olur?**
+  Sistem çökmez; OSRM Table API yanıt vermezse arka plan otomatik olarak **Haversine** küresel mesafesini **1.3 şehir içi dolambaç katsayısı** ile çarparak yedek mesafe matrisini üretir ve rota optimizasyonunu kesintisiz tamamlar.
