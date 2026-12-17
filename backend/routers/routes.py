@@ -8,11 +8,13 @@ import json
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Order, OrderStatus, RoutePlan
 from schemas import RouteGenerationRequest
+from services.geocoding import process_orders_geocoding, wait_for_pending_geocoding
 from utils import create_distance_matrix, get_route_driving_geometry
 from routing import solve_cvrp
 
@@ -44,6 +46,54 @@ def generate_routes(
     payload: RouteGenerationRequest,
     db: Session = Depends(get_db),
 ) -> dict:
+    # Wait for any in-flight background geocoding tasks so recently submitted
+    # PENDING orders are never silently omitted from route optimization.
+    pending_ungeocoded_ids = [
+        row[0]
+        for row in (
+            db.query(Order.id)
+            .filter(
+                Order.status == OrderStatus.PENDING,
+                or_(Order.latitude.is_(None), Order.longitude.is_(None)),
+            )
+            .order_by(Order.id.asc())
+            .all()
+        )
+    ]
+    if pending_ungeocoded_ids:
+        logger.info(
+            "Route generation waiting for %s pending ungeocoded order(s): %s",
+            len(pending_ungeocoded_ids),
+            pending_ungeocoded_ids,
+        )
+        db.rollback()
+        wait_for_pending_geocoding(
+            pending_ungeocoded_ids,
+            timeout_s=min(90.0, max(20.0, len(pending_ungeocoded_ids) * 4.0)),
+        )
+        still_pending_ids = [
+            row[0]
+            for row in (
+                db.query(Order.id)
+                .filter(
+                    Order.id.in_(pending_ungeocoded_ids),
+                    Order.status == OrderStatus.PENDING,
+                    or_(Order.latitude.is_(None), Order.longitude.is_(None)),
+                )
+                .order_by(Order.id.asc())
+                .all()
+            )
+        ]
+        if still_pending_ids:
+            logger.info(
+                "Running synchronous geocoding fallback for %s pending order(s): %s",
+                len(still_pending_ids),
+                still_pending_ids,
+            )
+            db.rollback()
+            process_orders_geocoding(still_pending_ids)
+        db.expire_all()
+
     routable_statuses = [
         OrderStatus.PENDING,
         OrderStatus.RESOLVED_MANUALLY,

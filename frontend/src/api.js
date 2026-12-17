@@ -32,7 +32,7 @@ export const geocodeAddress = (q) =>
   api.get('/orders/geocode', { params: { q } }).then((r) => r.data);
 
 export const generateRoutes = (payload) =>
-  api.post('/routes/generate', payload).then((r) => r.data);
+  api.post('/routes/generate', payload, { timeout: 120000 }).then((r) => r.data);
 
 export const resetRoutes = () =>
   api.post('/routes/reset').then((r) => r.data);

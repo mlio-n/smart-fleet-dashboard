@@ -39,6 +39,48 @@ MIN_PLACE_RANK = 26      # results below this threshold are treated as anomalies
 _nominatim_lock = threading.Lock()
 _last_request_ts = 0.0
 
+_cache_lock = threading.Lock()
+_nominatim_cache: dict[str, list] = {}
+_MAX_CACHE_ENTRIES = 512
+
+_in_flight_cond = threading.Condition()
+_in_flight_order_ids: set[int] = set()
+
+
+def mark_geocoding_queued(order_ids: list[int]) -> None:
+    """Register order IDs as actively queued or in progress for geocoding."""
+    if not order_ids:
+        return
+    with _in_flight_cond:
+        _in_flight_order_ids.update(order_ids)
+
+
+def clear_in_flight_order_ids(order_ids: list[int] | None = None) -> None:
+    """Remove completed/deleted order IDs from in-flight tracking and wake waiters."""
+    with _in_flight_cond:
+        if order_ids is None:
+            _in_flight_order_ids.clear()
+        else:
+            _in_flight_order_ids.difference_update(order_ids)
+        _in_flight_cond.notify_all()
+
+
+def wait_for_pending_geocoding(order_ids: list[int], timeout_s: float = 90.0) -> list[int]:
+    """Wait until all target order IDs leave in-flight geocoding or timeout elapses."""
+    target = set(order_ids)
+    if not target:
+        return []
+    deadline = time.monotonic() + max(0.0, timeout_s)
+    with _in_flight_cond:
+        while True:
+            remaining = target & _in_flight_order_ids
+            if not remaining:
+                return []
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return sorted(remaining)
+            _in_flight_cond.wait(timeout=left)
+
 DISTRICTS_GEOJSON_PATH = Path(__file__).resolve().parent.parent / "data" / "denizli_districts.geojson"
 BOUNDARY_BUFFER_METERS = 750.0
 _REF_LON = 29.1
@@ -319,8 +361,15 @@ def _flag_anomaly(order: Order, place_rank: int | None = None) -> None:
 
 
 def _nominatim_search(session: requests.Session, query: str) -> list:
-    """Run a single rate-limited Nominatim search; retries once on 429/5xx."""
+    """Run a single rate-limited Nominatim search with caching and 429/5xx retry."""
     global _last_request_ts
+    cache_key = _tr_lower(query.strip())
+    if cache_key:
+        with _cache_lock:
+            cached = _nominatim_cache.get(cache_key)
+            if cached is not None:
+                return list(cached)
+
     params = {"q": query, "format": "json", "addressdetails": 1, "limit": 5}
 
     with _nominatim_lock:
@@ -342,7 +391,7 @@ def _nominatim_search(session: requests.Session, query: str) -> list:
             break
 
     results = response.json()
-    if not isinstance(results, list) or not results:
+    if not isinstance(results, list):
         return []
 
     # Prefer results inside Denizli bounds while preserving Nominatim's relevance
@@ -355,7 +404,13 @@ def _nominatim_search(session: requests.Session, query: str) -> list:
         except (KeyError, TypeError, ValueError):
             return 1
 
-    return sorted(results, key=_sort_key)
+    sorted_results = sorted(results, key=_sort_key) if results else []
+    if cache_key:
+        with _cache_lock:
+            if len(_nominatim_cache) >= _MAX_CACHE_ENTRIES:
+                _nominatim_cache.clear()
+            _nominatim_cache[cache_key] = list(sorted_results)
+    return sorted_results
 
 
 def search_nominatim_with_fallbacks(session: requests.Session, raw_address: str) -> list:
@@ -445,6 +500,7 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
     - Any unexpected per-order error -> that order becomes ANOMALY; the
       remaining orders in the batch are still processed.
     """
+    mark_geocoding_queued(order_ids)
     db: Session = SessionLocal()
     session = requests.Session()
     session.headers.update(NOMINATIM_HEADERS)
@@ -471,6 +527,9 @@ def process_orders_geocoding(order_ids: list[int]) -> None:
             except Exception as db_exc:  # noqa: BLE001 – keep processing remaining orders
                 logger.error("Failed to persist geocoding result for order id=%s: %s", order_id, db_exc)
                 db.rollback()
+            finally:
+                clear_in_flight_order_ids([order_id])
     finally:
+        clear_in_flight_order_ids(order_ids)
         session.close()
         db.close()
