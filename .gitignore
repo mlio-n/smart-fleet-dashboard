@@ -58,3 +58,9 @@ htmlcov/
 *.bat
 !start_all.bat
 !stop_all.bat
+
+# Local presentations and course reports (kept out of GitHub)
+sunum/
+raporlar/
+*.pptx
+*.docx
